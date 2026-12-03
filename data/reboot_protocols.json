@@ -1,0 +1,153 @@
+{
+  "coreFormula": {
+    "exponent": 1.85,
+    "boostPerLv": 0.5
+  },
+  "protocols": [
+    {
+      "id": "coreAtk",
+      "name": "基礎出力ブースト",
+      "desc": "全攻撃力を恒久的に +85% / Lv（乗算ベース）。",
+      "baseCost": 2,
+      "costGrowth": 1.38,
+      "maxLv": 60,
+      "atkMultPerLv": 1.85
+    },
+    {
+      "id": "initData",
+      "name": "初期データ継承",
+      "desc": "再起動直後の初期DATAを増加し、序盤階層を一瞬で突破。",
+      "baseCost": 2,
+      "costGrowth": 1.55,
+      "maxLv": 25,
+      "baseInitData": 50,
+      "initDataGrowth": 2.75
+    },
+    {
+      "id": "coreBoost",
+      "name": "コア抽出増幅",
+      "desc": "再起動時の獲得COREを +50% / Lv。",
+      "baseCost": 3,
+      "costGrowth": 1.55,
+      "maxLv": 25
+    },
+    {
+      "id": "thermalMastery",
+      "name": "排熱機構の克服",
+      "desc": "オーバーヒート時間を短縮。Lv2以降、冷却中の排熱で敵を持続焼却！",
+      "baseCost": 3,
+      "costGrowth": 1.8,
+      "maxLv": 6,
+      "ohReducePerLv": 0.55,
+      "minOhDuration": 1.2,
+      "burnIntervalSec": 0.4,
+      "burnAtkMultPerLv": 0.65
+    },
+    {
+      "id": "autoOverdrive",
+      "name": "自律暴走プロトコル",
+      "desc": "Lv1: ボス戦で自動暴走 / Lv2: 100%到達で常時自動暴走。",
+      "baseCost": 6,
+      "costGrowth": 2.5,
+      "maxLv": 2
+    },
+    {
+      "id": "autoSkills",
+      "name": "スキル自動実行",
+      "desc": "『強制捕食』『クロック停止』の自動発動トグルを解放する。",
+      "baseCost": 5,
+      "costGrowth": 2.0,
+      "maxLv": 1
+    },
+    {
+      "id": "moduleSlot",
+      "name": "寄生スロット拡張",
+      "desc": "捕食モジュールの同時装備枠を 2 → 3 へ拡張する。",
+      "baseCost": 20,
+      "costGrowth": 3.0,
+      "maxLv": 1
+    }
+  ],
+  "achievements": [
+    {
+      "id": "ach_l10",
+      "name": "廃棄層突破",
+      "desc": "LAYER 10 の焼却圧縮機を撃破する",
+      "bonusType": "atk",
+      "bonusValue": 0.1,
+      "bonusLabel": "ATK +10%"
+    },
+    {
+      "id": "ach_l25",
+      "name": "検疫網崩壊",
+      "desc": "LAYER 25 の検疫中枢を撃破する",
+      "bonusType": "data",
+      "bonusValue": 0.15,
+      "bonusLabel": "DATA +15%"
+    },
+    {
+      "id": "ach_l45",
+      "name": "防衛線蹂躙",
+      "desc": "LAYER 45 のイージス艦を撃破する",
+      "bonusType": "atk",
+      "bonusValue": 0.15,
+      "bonusLabel": "ATK +15%"
+    },
+    {
+      "id": "ach_l70",
+      "name": "堕天捕食",
+      "desc": "LAYER 70 の決戦翼機を撃破する",
+      "bonusType": "core",
+      "bonusValue": 0.15,
+      "bonusLabel": "CORE +15%"
+    },
+    {
+      "id": "ach_l100",
+      "name": "統括AIコア捕食",
+      "desc": "LAYER 100 統括AIコアを撃破し無限深層を解放する",
+      "bonusType": "atk",
+      "bonusValue": 0.35,
+      "bonusLabel": "ATK +35%"
+    },
+    {
+      "id": "ach_od10",
+      "name": "過負荷常習犯",
+      "desc": "累計 10 回 OVERDRIVE を発動する",
+      "bonusType": "atk",
+      "bonusValue": 0.1,
+      "bonusLabel": "ATK +10%"
+    },
+    {
+      "id": "ach_reboot1",
+      "name": "不可逆の再起動",
+      "desc": "初めて再起動プロトコルを実行する",
+      "bonusType": "core",
+      "bonusValue": 0.1,
+      "bonusLabel": "CORE +10%"
+    },
+    {
+      "id": "ach_reboot5",
+      "name": "構造改変の果て",
+      "desc": "累計 5 回 再起動を実行する",
+      "bonusType": "data",
+      "bonusValue": 0.2,
+      "bonusLabel": "DATA +20%"
+    },
+    {
+      "id": "ach_all_modules",
+      "name": "完全寄生体",
+      "desc": "全4種のボス捕食モジュールを奪取する",
+      "bonusType": "atk",
+      "bonusValue": 0.2,
+      "bonusLabel": "ATK +20%"
+    },
+    {
+      "id": "ach_composite",
+      "name": "複合災厄体",
+      "desc": "4系統のバランス育成で『複合災厄体』へ変異する",
+      "bonusType": "data",
+      "bonusValue": 0.15,
+      "bonusLabel": "DATA +15%"
+    }
+  ]
+}

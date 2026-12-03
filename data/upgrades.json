@@ -1,0 +1,68 @@
+{
+  "economy": {
+    "saveKey": "reboot_protocol_0_phase2_v1",
+    "mobsPerFloor": 3,
+    "bossInterval": 5,
+    "bossTimeLimit": 30,
+    "rebootUnlockFloor": 10,
+    "endingFloor": 100,
+    "enemyHpBase": 20,
+    "enemyHpGrowth": 1.46,
+    "bossHpMultiplier": 6.2,
+    "enemyRewardBase": 7,
+    "enemyRewardGrowth": 1.24,
+    "bossRewardMultiplier": 4.5,
+    "atkBase": 4,
+    "atkPerLv": 3.0,
+    "atkGrowth": 1.036,
+    "gainPerLv": 0.3,
+    "gainGrowth": 1.015,
+    "overdriveDuration": 7.0,
+    "overheatBaseDuration": 4.5,
+    "tapChargeGain": 3.5,
+    "hitChargeGain": 1.6,
+    "killChargeGain": 5.5,
+    "offlineMinSeconds": 60,
+    "offlineMaxSeconds": 43200,
+    "offlineEfficiency": 0.55,
+    "maxBulkPurchase": 200
+  },
+  "upgrades": [
+    {
+      "id": "atk",
+      "name": "殲滅出力 (ATK)",
+      "specLabel": "殲滅砲台",
+      "desc": "基礎攻撃力を強化。突出すると極太バレルと黒芯レーザーへ変異。",
+      "baseCost": 10,
+      "costGrowth": 1.19,
+      "color": "#ff496c"
+    },
+    {
+      "id": "spd",
+      "name": "駆動クロック (SPD)",
+      "specLabel": "多腕暴走",
+      "desc": "攻撃速度を強化。突出すると多腕銃口と多重残像の弾幕機へ変異。",
+      "baseCost": 14,
+      "costGrowth": 1.21,
+      "color": "#38e8ff"
+    },
+    {
+      "id": "crit",
+      "name": "照準演算 (CRIT)",
+      "specLabel": "開眼狙撃",
+      "desc": "クリティカル率＆倍率を強化。突出すると深紅の複眼が開き敵を貫く。",
+      "baseCost": 18,
+      "costGrowth": 1.21,
+      "color": "#ff70a6"
+    },
+    {
+      "id": "gain",
+      "name": "データ捕食 (GAIN)",
+      "specLabel": "捕食寄生",
+      "desc": "獲得DATA倍率を強化。突出すると吸収触手と追従ビットが群生する。",
+      "baseCost": 16,
+      "costGrowth": 1.21,
+      "color": "#50ff9e"
+    }
+  ]
+}

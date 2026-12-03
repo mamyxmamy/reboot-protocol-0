@@ -1,0 +1,104 @@
+{
+  "areas": [
+    {
+      "id": "scrap",
+      "min": 1,
+      "max": 10,
+      "name": "廃棄セクター",
+      "mobName": "回収ドローン",
+      "bossName": "焼却圧縮機",
+      "style": "scrap"
+    },
+    {
+      "id": "sentry",
+      "min": 11,
+      "max": 25,
+      "name": "監視回廊",
+      "mobName": "警備タレット",
+      "bossName": "検疫中枢",
+      "style": "sentry"
+    },
+    {
+      "id": "aegis",
+      "min": 26,
+      "max": 45,
+      "name": "防衛ライン",
+      "mobName": "正規迎撃機",
+      "bossName": "イージス艦",
+      "style": "aegis"
+    },
+    {
+      "id": "valkyrie",
+      "min": 46,
+      "max": 70,
+      "name": "中枢外殻",
+      "mobName": "対災厄・決戦翼機",
+      "bossName": "決戦翼機",
+      "style": "valkyrie"
+    },
+    {
+      "id": "seraph",
+      "min": 71,
+      "max": 100,
+      "name": "管理中枢",
+      "mobName": "守護天使プロトコル",
+      "bossName": "統括AIコア",
+      "style": "seraph"
+    },
+    {
+      "id": "endless",
+      "min": 101,
+      "max": 999999,
+      "name": "無限深層・虚無領域",
+      "mobName": "残響守護プロトコル",
+      "bossName": "深層統括コア",
+      "style": "seraph"
+    }
+  ],
+  "endlessAnomalies": [
+    {
+      "id": "overcharge",
+      "name": "過電圧共鳴層",
+      "desc": "暴走ゲージ蓄積 2.0倍",
+      "gaugeMult": 2.0,
+      "thermalMult": 1.0,
+      "critMultBonus": 0,
+      "skillCdMult": 1.0,
+      "freezeBonusSec": 0,
+      "executeBonus": 0
+    },
+    {
+      "id": "thermal_core",
+      "name": "高熱炉心層",
+      "desc": "OH排熱焼却＆反転イージス衝撃波 3.0倍",
+      "gaugeMult": 1.0,
+      "thermalMult": 3.0,
+      "critMultBonus": 0,
+      "skillCdMult": 1.0,
+      "freezeBonusSec": 0,
+      "executeBonus": 0
+    },
+    {
+      "id": "critical_focus",
+      "name": "臨界収束層",
+      "desc": "会心倍率 +1.5 / 捕食即死閾値 +5%",
+      "gaugeMult": 1.0,
+      "thermalMult": 1.0,
+      "critMultBonus": 1.5,
+      "skillCdMult": 1.0,
+      "freezeBonusSec": 0,
+      "executeBonus": 0.05
+    },
+    {
+      "id": "chrono_warp",
+      "name": "時空歪曲層",
+      "desc": "アクティブCT -30% / 凍結時間 +2秒",
+      "gaugeMult": 1.0,
+      "thermalMult": 1.0,
+      "critMultBonus": 0,
+      "skillCdMult": 0.7,
+      "freezeBonusSec": 2.0,
+      "executeBonus": 0
+    }
+  ]
+}
