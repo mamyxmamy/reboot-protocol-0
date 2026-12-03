@@ -28,7 +28,7 @@
       <div class="title-scanlines"></div>
       <div class="title-hud-top">
         <span><span class="status-dot"></span>SYS // STANDBY</span>
-        <span>REV.04.0</span>
+        <span>REV.04.2</span>
       </div>
       <div class="title-footer-block">
         <div class="title-eyebrow">AUTONOMOUS ASSIMILATION ENGINE</div>
@@ -68,6 +68,16 @@
           <div id="intro-dots" class="tut-dots"></div>
           <button id="intro-next-btn" class="intro-next-btn" type="button">次へ ▶</button>
         </div>
+      </div>
+    </div>
+
+    <!-- ========== REBOOT BIOS KERNEL REWRITE OVERLAY ========== -->
+    <div id="reboot-bios-overlay" class="bios-overlay" aria-hidden="true">
+      <div class="bios-scanlines"></div>
+      <div class="bios-terminal">
+        <div class="bios-header">REBOOT PROTOCOL: 0 // KERNEL REWRITE</div>
+        <div id="bios-log-lines" class="bios-lines"></div>
+        <div class="bios-hint">TAP TO SKIP</div>
       </div>
     </div>
 
@@ -144,9 +154,9 @@
     <!-- ========== BOTTOM ~58%: 3-TAB CONTROL UI ========== -->
     <section id="control-section">
       <nav id="tab-bar">
-        <button class="tab-btn active" data-tab="upgrade" type="button">強化</button>
-        <button class="tab-btn" data-tab="erosion" type="button">侵食 <span id="erosion-badge" class="tab-badge" style="display:none;">0</span></button>
-        <button class="tab-btn" data-tab="reboot" type="button">再起動 <span id="reboot-badge" class="tab-badge" style="display:none;">0</span></button>
+        <button class="tab-btn active" data-tab="upgrade" type="button"><span id="tab-label-upgrade">強化</span></button>
+        <button class="tab-btn" data-tab="erosion" type="button"><span id="tab-label-erosion">侵食</span> <span id="erosion-badge" class="tab-badge" style="display:none;">0</span></button>
+        <button class="tab-btn" data-tab="reboot" type="button"><span id="tab-label-reboot">再起動</span> <span id="reboot-badge" class="tab-badge" style="display:none;">0</span></button>
       </nav>
 
       <!-- TAB 1: 強化 -->
@@ -169,6 +179,8 @@
           </div>
         </div>
         <div id="starter-mission-bar" class="mission-bar" style="display:none;"></div>
+        <div id="ghost-strip" class="ghost-strip" style="display:none;"></div>
+        <div id="patch-strip" class="patch-strip" style="display:none;"></div>
         <div id="upgrade-list" class="card-stack"></div>
       </div>
 
@@ -314,6 +326,20 @@
         <div class="modal-footer" style="display:flex;gap:8px;">
           <button id="tutorial-prev-btn" class="secondary-btn" type="button">前へ</button>
           <button id="tutorial-next-btn" class="primary-action-btn" type="button">次へ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Anomaly Hack 3-Choice Modal -->
+    <div id="hack-modal" class="modal-backdrop">
+      <div class="modal-box hack-modal-box">
+        <div class="modal-header">
+          <span style="color:#ff5577;">☣ 異常コード抽出 // ANOMALY HACK</span>
+          <button id="hack-modal-close" class="modal-close" type="button">後で</button>
+        </div>
+        <div class="modal-body">
+          <div id="hack-subtitle" class="stat-row" style="margin-bottom:8px;">撃破したボスから異常コードを1つ奪取・インストール</div>
+          <div id="hack-choices" class="hack-choices"></div>
         </div>
       </div>
     </div>

@@ -73,6 +73,10 @@ export function createDefaultState() {
     overdriveGauge: 0,
     overdriveTimer: 0,
     overheatTimer: 0,
+    overclockLevel: 0,
+    ghostUnit: null,
+    runPatches: {},
+    pendingHackChoices: null,
 
     // Erosion Archive (discovered mutation specs & defeated bosses)
     archive: {
@@ -121,6 +125,10 @@ export function sanitizeState(raw) {
   s.renderMode = raw.renderMode === 'canvas' ? 'canvas' : 'hybrid';
   s.overdriveGauge = Math.min(100, Math.max(0, safeNum(s.overdriveGauge, 0)));
   s.overdriveTimer = Math.max(0, safeNum(s.overdriveTimer, 0));
+  s.overclockLevel = Math.max(0, Math.min(3, Math.floor(safeNum(s.overclockLevel, 0))));
+  if (!s.ghostUnit || typeof s.ghostUnit !== "object") s.ghostUnit = null;
+  if (!s.runPatches || typeof s.runPatches !== "object") s.runPatches = {};
+  if (!Array.isArray(s.pendingHackChoices)) s.pendingHackChoices = null;
   s.overheatTimer = Math.max(0, safeNum(s.overheatTimer, 0));
 
   s.upgrades = Object.assign(createDefaultState().upgrades, raw.upgrades || {});

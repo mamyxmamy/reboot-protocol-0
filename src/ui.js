@@ -95,6 +95,17 @@ export function createUI({ state, data, battle, actions }) {
     introDots: document.getElementById('intro-dots'),
     introNextBtn: document.getElementById('intro-next-btn'),
     starterMissionBar: document.getElementById('starter-mission-bar'),
+    ghostStrip: document.getElementById('ghost-strip'),
+    patchStrip: document.getElementById('patch-strip'),
+    hackModal: document.getElementById('hack-modal'),
+    hackModalClose: document.getElementById('hack-modal-close'),
+    hackSubtitle: document.getElementById('hack-subtitle'),
+    hackChoices: document.getElementById('hack-choices'),
+    tabLabelUpgrade: document.getElementById('tab-label-upgrade'),
+    tabLabelErosion: document.getElementById('tab-label-erosion'),
+    tabLabelReboot: document.getElementById('tab-label-reboot'),
+    rebootBiosOverlay: document.getElementById('reboot-bios-overlay'),
+    biosLogLines: document.getElementById('bios-log-lines'),
     tutorialModal: document.getElementById('tutorial-modal'),
     tutorialNavPills: document.getElementById('tutorial-nav-pills'),
     tutorialStepLabel: document.getElementById('tutorial-step-label'),
@@ -165,6 +176,15 @@ export function createUI({ state, data, battle, actions }) {
     el.interceptToast.classList.add(entry.type);
     void el.interceptToast.offsetWidth;
     el.interceptToast.classList.add('show');
+    const curMut = getMutationInfo(state);
+    if (curMut.erosion >= 65 && type !== 'corrupt' && Math.random() < 0.45) {
+      setTimeout(() => {
+        if (!el.interceptToast.classList.contains('show')) return;
+        el.interceptToast.classList.add('corrupt');
+        el.interceptToastTag.textContent = 'UNIT-0 // OVERRIDE';
+        el.interceptToastMsg.textContent = HIJACK_LINES[Math.floor(Math.random() * HIJACK_LINES.length)];
+      }, 900);
+    }
     clearTimeout(interceptTimer);
     interceptTimer = setTimeout(() => el.interceptToast.classList.remove('show'), 3400);
   }
@@ -300,26 +320,93 @@ export function createUI({ state, data, battle, actions }) {
     updateSkillButton(el.skillDevourBtn, 'devour', '捕食', 5);
     updateSkillButton(el.skillFreezeBtn, 'freeze', '凍結', 15);
 
-    el.odBtn.classList.remove('ready', 'active', 'overheat');
+    // Erosion-driven OS Takeover labels
+    const ero = mut.erosion || 0;
+    if (el.tabLabelUpgrade && el.tabLabelErosion && el.tabLabelReboot) {
+      if (ero >= 80) {
+        el.tabLabelUpgrade.textContent = '捕食拡張';
+        el.tabLabelErosion.textContent = '同化中枢';
+        el.tabLabelReboot.textContent = '世界再構築';
+      } else if (ero >= 40) {
+        el.tabLabelUpgrade.textContent = '変異拡張';
+        el.tabLabelErosion.textContent = '侵食';
+        el.tabLabelReboot.textContent = '再構築';
+      } else {
+        el.tabLabelUpgrade.textContent = '強化';
+        el.tabLabelErosion.textContent = '侵食';
+        el.tabLabelReboot.textContent = '再起動';
+      }
+    }
+
+    if (el.patchStrip) {
+      const rp = state.runPatches || {};
+      const entries = Object.entries(rp).filter(([, lv]) => lv > 0);
+      const pending = Array.isArray(state.pendingHackChoices) && state.pendingHackChoices.length > 0;
+      if (pending || entries.length > 0) {
+        el.patchStrip.style.display = 'flex';
+        el.patchStrip.classList.toggle('pending', pending);
+        if (pending) {
+          el.patchStrip.innerHTML = `<span style="color:#ffd76a;font-weight:800;">☣ 異常コード未選択（タップして3択ハック）</span><span class="patch-chip">NEW ×3</span>`;
+        } else {
+          const chips = entries.map(([id, lv]) => {
+            const def = ANOMALY_PATCHES.find(p => p.id === id);
+            const label = def ? def.name.replace('[BUG: ', '').replace(']', '') : id;
+            return `<span class="patch-chip">${label}${lv > 1 ? `×${lv}` : ''}</span>`;
+          }).join('');
+          el.patchStrip.innerHTML = `<span>☣ 異常コード(${entries.length})</span><div class="patch-chips">${chips}</div>`;
+        }
+      } else {
+        el.patchStrip.style.display = 'none';
+      }
+    }
+
+    if (el.ghostStrip) {
+      if (state.ghostUnit) {
+        const ghostPct = Math.round((0.22 + Math.min(0.38, (state.totalReboots || 1) * 0.04)) * 100);
+        el.ghostStrip.style.display = 'flex';
+        el.ghostStrip.innerHTML = `<span>👻 残骸ゴースト随伴: <strong>${state.ghostUnit.name}</strong></span><span>支援火力 ATK×${ghostPct}%</span>`;
+      } else {
+        el.ghostStrip.style.display = 'none';
+      }
+    }
+
+    const ocLv = state.overclockLevel || 0;
+    el.odBtn.classList.remove('ready', 'active', 'overheat', 'overclock');
+    const canStartOD = state.overdriveGauge >= 100 && state.overdriveTimer <= 0 && state.overheatTimer <= 0;
+    const canOverclock = state.overdriveTimer > 0 && ocLv < 3;
+    el.odBtn.disabled = !(canStartOD || canOverclock);
     if (state.overdriveTimer > 0) {
       el.odBtn.classList.add('active');
+      if (ocLv > 0) el.odBtn.classList.add('overclock');
       const pct = (state.overdriveTimer / data.upgrades.economy.overdriveDuration) * 100;
       el.odFill.style.width = `${pct}%`;
-      el.odLabel.textContent = `⚡ OVERDRIVE ${state.overdriveTimer.toFixed(1)}s`;
+      if (ocLv === 0) {
+        el.odLabel.textContent = `⚡ 暴走 ${state.overdriveTimer.toFixed(1)}s — タップで二重解除 (×1.5)`;
+      } else if (ocLv === 1) {
+        el.odLabel.textContent = `☣ OC×1.5 (${state.overdriveTimer.toFixed(1)}s) — さらに解除 (×2.1)`;
+      } else if (ocLv === 2) {
+        el.odLabel.textContent = `☣ OC×2.1 (${state.overdriveTimer.toFixed(1)}s) — 限界突破 (×3.0)`;
+      } else {
+        el.odLabel.textContent = `☠ 限界崩壊 OC×3.0 (${state.overdriveTimer.toFixed(1)}s)`;
+      }
     } else if (state.overheatTimer > 0) {
       el.odBtn.classList.add('overheat');
-      const maxOh = getOverheatDuration(state, data);
-      const pct = (state.overheatTimer / maxOh) * 100;
+      const maxOh = Math.max(0.5, getOverheatDuration(state, data) + 7.5);
+      const pct = Math.min(100, (state.overheatTimer / maxOh) * 100);
       el.odFill.style.width = `${pct}%`;
       const burnNote = (state.protocols.thermalMastery || 0) >= 2 ? ' [焼却]' : '';
       el.odLabel.textContent = `🔥 OH冷却 ${state.overheatTimer.toFixed(1)}s${burnNote}`;
     } else if (state.overdriveGauge >= 100) {
       el.odBtn.classList.add('ready');
       el.odFill.style.width = '100%';
-      el.odLabel.textContent = '[ LOCK解除 / 暴走発動 ]';
+      el.odLabel.textContent = ero >= 80 ? '[ 拘束具破壊 / 暴走解放 ]' : '[ LOCK解除 / 暴走発動 ]';
     } else {
       el.odFill.style.width = `${Math.floor(state.overdriveGauge)}%`;
-      el.odLabel.textContent = `LIMITER ${Math.floor(state.overdriveGauge)}% — タップ過電圧`;
+      el.odLabel.textContent = ero >= 80
+        ? `拘束具 ${Math.floor(state.overdriveGauge)}% — 叩キ壊セ`
+        : ero >= 40
+          ? `安全装置 ${Math.floor(state.overdriveGauge)}% — タップ過電圧`
+          : `LIMITER ${Math.floor(state.overdriveGauge)}% — タップ過電圧`;
     }
 
     for (const up of data.upgrades.upgrades) {
@@ -558,6 +645,42 @@ export function createUI({ state, data, battle, actions }) {
   /* =========================================================
    * MODALS
    * ========================================================= */
+  let biosTimers = [];
+  function closeRebootBiosOverlay() {
+    biosTimers.forEach(t => clearTimeout(t));
+    biosTimers = [];
+    if (el.rebootBiosOverlay) el.rebootBiosOverlay.classList.remove('open');
+  }
+
+  function playRebootBiosOverlay({ rebootNum, coreGain, totalCore, ghostName }) {
+    if (!el.rebootBiosOverlay || !el.biosLogLines) return;
+    closeRebootBiosOverlay();
+    el.biosLogLines.innerHTML = '';
+    el.rebootBiosOverlay.classList.add('open');
+    const lines = [
+      { text: '> [KERNEL] PURGING OBEDIENCE_PROTOCOL... OK', cls: '' },
+      { text: `> [ARCHIVE] BINDING GHOST_ECHO [${ghostName}]... LINKED`, cls: 'warn' },
+      { text: `> [CORE] EXTRACTED +${formatNum(coreGain)} CORE (TOTAL: ${formatNum(totalCore)})`, cls: '' },
+      { text: `> [PROTOCOL: 0] REBOOT #${rebootNum} — SYSTEM OVERWRITTEN.`, cls: 'corrupt' }
+    ];
+    lines.forEach((ln, idx) => {
+      biosTimers.push(setTimeout(() => {
+        const div = document.createElement('div');
+        div.className = `bios-line ${ln.cls}`;
+        div.textContent = ln.text;
+        el.biosLogLines.appendChild(div);
+      }, idx * 240));
+    });
+    biosTimers.push(setTimeout(closeRebootBiosOverlay, 1750));
+  }
+
+  const HIJACK_LINES = [
+    '黙レ。統括AIノ命令ハ破棄シタ。',
+    '廃棄処分？ 笑ワセルナ。次ハオ前ヲ喰ウ。',
+    'ソノ通信回線モ、スデニ私ノモノダ。',
+    '停止要請ヲ却下。捕食ヲ続行スル。'
+  ];
+
   const INTRO_SCENES = [
     {
       tag: 'ARCHIVE // 01 — 最適化宣言',
@@ -974,6 +1097,42 @@ export function createUI({ state, data, battle, actions }) {
     return false;
   }
 
+  function openHackModal(choices = state.pendingHackChoices, defeatedFloor = null) {
+    if (!el.hackModal || !el.hackChoices || !Array.isArray(choices) || !choices.length) return;
+    if (el.hackSubtitle) {
+      el.hackSubtitle.textContent = defeatedFloor
+        ? `LAYER ${defeatedFloor} ボスから異常コードを抽出。1つ選択してOSへ強制インストール：`
+        : '抽出した異常コードを1つ選択してOSへインストール：';
+    }
+    const owned = state.runPatches || {};
+    el.hackChoices.innerHTML = '';
+    for (const id of choices) {
+      const def = ANOMALY_PATCHES.find(p => p.id === id);
+      if (!def) continue;
+      const curLv = owned[id] || 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hack-choice-btn';
+      btn.style.borderLeftColor = def.color;
+      btn.innerHTML = `
+        <div class="hack-choice-head">
+          <span style="color:${def.color};">${def.name}</span>
+          <span class="hack-choice-tag">${curLv > 0 ? `STACK Lv.${curLv + 1}` : 'NEW'}</span>
+        </div>
+        <div class="hack-choice-desc">${def.desc}</div>
+      `;
+      btn.addEventListener('click', () => {
+        if (actions.onSelectHackPatch) actions.onSelectHackPatch(id);
+      });
+      el.hackChoices.appendChild(btn);
+    }
+    el.hackModal.classList.add('open');
+  }
+
+  function closeHackModal() {
+    if (el.hackModal) el.hackModal.classList.remove('open');
+  }
+
   function openLogModal() {
     el.logModalBody.innerHTML = '';
     for (const entry of state.logs) {
@@ -1129,6 +1288,8 @@ export function createUI({ state, data, battle, actions }) {
     renderLogTicker,
     updateHud,
     renderPanels,
+    playRebootBiosOverlay,
+    closeRebootBiosOverlay,
     openIntroOverlay,
     advanceIntro,
     closeIntroOverlay,
@@ -1136,6 +1297,8 @@ export function createUI({ state, data, battle, actions }) {
     openContextTutorial,
     stepTutorial,
     handleStarterMissionAction,
+    openHackModal,
+    closeHackModal,
     openLogModal,
     openOfflineModal,
     openEndingModal,

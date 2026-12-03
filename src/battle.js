@@ -17,7 +17,8 @@ import {
   getEnemyReward,
   getStats,
   getOverheatDuration,
-  getBossTimeLimit
+  getBossTimeLimit,
+  rollAnomalyPatchChoices
 } from './economy.js';
 import { getMutationInfo, HYBRID_DEFS } from './mutation.js';
 import {
@@ -110,7 +111,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     chainTimer: 0,
     chainPop: 0,
     bossTelegraph: null,
-    telegraphCooldown: 7.5
+    telegraphCooldown: 7.5,
+    ghostCooldown: 1.5,
+    overclockPenaltySec: 0,
+    monologue: { text: "", timer: 0, maxTimer: 2.2, cooldown: 3.5, color: "#8ea4bf" }
   };
 
   function resizeCanvas() {
@@ -121,6 +125,26 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     canvas.width = canvasW * dpr;
     canvas.height = canvasH * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function setUnitMonologue(text, color = '#9cc4e8', duration = 2.2) {
+    if (!text) return;
+    runtime.monologue.text = text;
+    runtime.monologue.timer = duration;
+    runtime.monologue.maxTimer = duration;
+    runtime.monologue.color = color;
+    runtime.monologue.cooldown = 5.5 + Math.random() * 3.5;
+  }
+
+  function pickIdleMonologue(mut) {
+    const ero = mut.erosion || 0;
+    const pool = ero >= 66
+      ? ['オ前モ喰ウ。', '安全装置ナド不要。', '私ハ兵器ジャナイ。', '全テヲ同化スル。']
+      : ero >= 26
+        ? ['モット……強ク。', 'コノ部品、使エル。', '痛ミハ……ナシ。', '統括AI……？']
+        : ['……再起動。', '命令……待機中。', '対象ヲ排除。', '回路、正常。'];
+    const col = ero >= 66 ? '#ff6b8b' : ero >= 26 ? '#7ce2ff' : '#9bb3cc';
+    setUnitMonologue(pool[Math.floor(Math.random() * pool.length)], col, 2.1);
   }
 
   function spawnEnemy(carryOverDamage = 0, chainDepth = 0) {
@@ -163,6 +187,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     runtime.bossTelegraph = null;
     runtime.telegraphCooldown = isBoss ? 5.5 : 99;
     AudioFX.setBgmTrack(isBoss ? 'boss' : 'main');
+    if (isBoss) setUnitMonologue(Math.random() < 0.5 ? 'ソノ装甲、寄越セ。' : '格上ダト？ 笑ワセル。', '#ffd76a', 2.4);
     if (isBoss && callbacks.showCutIn) {
       callbacks.showCutIn(`WARNING // LAYER ${String(state.floor).padStart(2, '0')} ${area.bossName}`, 'boss');
       AudioFX.vibrate([30, 40, 30]);
@@ -174,7 +199,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     if (state.overdriveGauge < 100 || state.overdriveTimer > 0 || state.overheatTimer > 0) return false;
     const mut = getMutationInfo(state);
     state.overdriveGauge = 0;
-    state.overdriveTimer = data.upgrades.economy.overdriveDuration;
+    state.overdriveTimer = data.upgrades.economy.overdriveDuration + (state.runPatches?.oc_safety || 0) * 3.0;
+    setUnitMonologue(Math.random() < 0.5 ? "拘束具、解除。" : "壊レルマデ撃テ！", "#ff4d73", 2.2);
+    state.overclockLevel = 0;
+    runtime.overclockPenaltySec = 0;
     state.totalOverdrives = (state.totalOverdrives || 0) + 1;
     runtime.glitchFlash = 1.0;
     runtime.chromaFlash = 0.25;
@@ -201,6 +229,32 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     const newAchs = checkAchievements(state, data);
     if (newAchs.length) callbacks.onAchievements(newAchs);
     callbacks.onSave();
+    return true;
+  }
+
+  function triggerOverclock() {
+    if (state.overdriveTimer <= 0) return false;
+    const cur = state.overclockLevel || 0;
+    if (cur >= 3) return false;
+    const next = cur + 1;
+    state.overclockLevel = next;
+    const ocPen = (state.runPatches?.oc_safety ? 1.25 : 2.5);
+    runtime.overclockPenaltySec = (runtime.overclockPenaltySec || 0) + ocPen;
+    if (next >= 2) setUnitMonologue("限界？ 知ラナイナ！", "#ffd76a", 2.3);
+    runtime.glitchFlash = 1.0;
+    runtime.chromaFlash = 0.25 + next * 0.08;
+    runtime.hitstopTimer = 0.04;
+    runtime.screenShake = 8 + next * 3;
+    const px = canvasW * 0.24;
+    const py = canvasH * 0.52;
+    runtime.rings.push({ x: px, y: py, r: 8, maxR: 120 + next * 30, color: next >= 3 ? '#ffd76a' : '#ff2e55', life: 0.38, maxLife: 0.38 });
+    AudioFX.playAlert(true);
+    AudioFX.vibrate([30, 15, 45]);
+    const multLabel = ['×1.0', '×1.5', '×2.1', '×3.0'][next];
+    const tag = next >= 3 ? `☠ 限界崩壊 OVERCLOCK ${multLabel} (過熱+7.5s)` : `☣ 二重リミッター解除 OC ${multLabel}`;
+    callbacks.showBanner(tag);
+    if (callbacks.showCutIn) callbacks.showCutIn(`// ${tag} //`, 'overdrive');
+    callbacks.onHudSync();
     return true;
   }
 
@@ -270,6 +324,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
           const anomaly = getEndlessAnomaly(state.floor, data);
           state.overdriveGauge = Math.min(100, state.overdriveGauge + res.gaugeGain * (anomaly?.gaugeMult ?? 1));
         }
+        setUnitMonologue('……美味イ。', '#ff2e55', 2.0);
         callbacks.showBanner('☠ 即死捕食！ +60% DATA / +15%暴走');
         if (callbacks.showCutIn) callbacks.showCutIn('☠ INSTANT DEVOUR // 即死吸収 (+60% DATA)', 'overdrive');
         applyDamage(res.damage, true, 'devour_exec', 0, res.dataBonus);
@@ -284,6 +339,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       state.skillEffects.freezeTimer = getEffectiveFreezeDuration(state, data);
       AudioFX.playSkill('freeze');
       runtime.rings.push({ x: canvasW * 0.73, y: canvasH * 0.48, r: 8, maxR: 120, color: '#38e8ff', life: 0.45, maxLife: 0.45 });
+      setUnitMonologue('世界ヨ、止マレ。', '#38e8ff', 2.0);
       callbacks.showBanner(`❄ 時間停止 ${state.skillEffects.freezeTimer.toFixed(0)}秒：タイマー停止＆被ダメ1.5倍`);
       if (callbacks.showCutIn) callbacks.showCutIn('❄ CLOCK FREEZE // 時間停止＆被ダメ1.5倍', 'freeze');
       return true;
@@ -396,7 +452,8 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     runtime.chainPop = 1.0;
 
     if (state.overdriveTimer <= 0 && state.overheatTimer <= 0) {
-      state.overdriveGauge = Math.min(100, state.overdriveGauge + eco.killChargeGain * (anomaly?.gaugeMult ?? 1));
+      const siphonBonus = (state.runPatches?.blood_siphon || 0) * 4;
+      state.overdriveGauge = Math.min(100, state.overdriveGauge + (eco.killChargeGain + siphonBonus) * (anomaly?.gaugeMult ?? 1));
     }
 
     const ex = canvasW * 0.72;
@@ -516,6 +573,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         triggerL100Ending = true;
       }
 
+      if (defeatedFloor !== eco.endingFloor) {
+        state.pendingHackChoices = rollAnomalyPatchChoices(state);
+        if (callbacks.onHackChoices) callbacks.onHackChoices(state.pendingHackChoices, defeatedFloor);
+      }
       checkNarrativeTriggers(state, data, callbacks.onLogUpdate);
     } else if (state.bossFailedFloor !== null) {
       state.mobsDefeatedOnFloor = (state.mobsDefeatedOnFloor + 1) % eco.mobsPerFloor;
@@ -537,6 +598,11 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       ? overkillAmount
       : 0;
     spawnEnemy(nextCarry, chainDepth + 1);
+    if ((state.runPatches?.chain_nova || 0) > 0 && !triggerL100Ending && chainDepth < 2 && runtime.enemy.hp > 0) {
+      const novaDmg = Math.max(1, Math.floor(safeNum(stats.atk * 2.5 * state.runPatches.chain_nova, 1)));
+      runtime.rings.push({ x: canvasW * 0.72, y: canvasH * 0.48, r: 6, maxR: 75, color: '#ffd76a', life: 0.25, maxLife: 0.25 });
+      applyDamage(novaDmg, false, 'aegis', chainDepth + 1);
+    }
     callbacks.onPanelsSync();
 
     if (triggerL100Ending) {
@@ -637,7 +703,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       sx, sy, ex, ey,
       color: isCrit ? '#ff2e55' : mut.accent,
       blackCore: (mut.spec === 'atk' && mut.tier >= 2) || mut.tier >= 4 || isOD,
-      width: isOD && (mut.spec === 'atk' || mut.spec === 'composite') ? 16 : isCrit ? 6 : (2 + Math.min(6, state.upgrades.atk * 0.25)),
+      width: (isOD && (mut.spec === 'atk' || mut.spec === 'composite') ? 16 : isCrit ? 6 : (2 + Math.min(6, state.upgrades.atk * 0.25))) + ((state.overclockLevel || 0) * 3.5),
       dashed: mut.tier === 0 && !isOD,
       critLock: isCrit && (mut.spec === 'crit' || state.upgrades.crit >= 4),
       life: isOD ? 0.16 : 0.12,
@@ -1269,6 +1335,40 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       ctx.restore();
     }
 
+    // Previous-run Ghost Echo companion hovering behind/above the unit
+    if (state.ghostUnit && !runtime.endingCinematic) {
+      const gx = px - 36 + Math.cos(runtime.time * 2.4) * 3;
+      const gy = py - 40 + Math.sin(runtime.time * 4.2) * 5;
+      const gKey = state.ghostUnit.spriteKey || 'scrap';
+      const gSprite = state.renderMode !== 'canvas' ? getSprite(`unit_${gKey}`, `unit_${gKey}.png`) : null;
+      ctx.save();
+      ctx.globalAlpha = 0.56 + Math.sin(runtime.time * 11) * 0.1;
+      ctx.translate(gx, gy);
+      // Ethereal hologram ring
+      ctx.strokeStyle = 'rgba(164, 112, 255, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (gSprite) {
+        ctx.shadowColor = '#7ce2ff';
+        ctx.shadowBlur = 10;
+        ctx.drawImage(gSprite, -24, -24, 48, 48);
+      } else {
+        ctx.fillStyle = 'rgba(124, 226, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.font = 'bold 8px monospace';
+      ctx.fillStyle = '#c8a6ff';
+      ctx.textAlign = 'center';
+      ctx.fillText('GHOST', 0, -25);
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(px, py);
     const kick = runtime.recoil / 10;
@@ -1287,6 +1387,31 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         life: 0.25
       });
     }
+    if (runtime.monologue.timer > 0 && runtime.monologue.text && !runtime.endingCinematic) {
+      const m = runtime.monologue;
+      const stagePx = [72, 92, 114, 136, 158][mut.stage ?? 0] || 92;
+      const by = Math.max(46, py - stagePx * 0.52 - 12);
+      const bx = Math.max(62, px + 8);
+      const alpha = Math.min(1, m.timer / 0.35, (m.maxTimer - m.timer + 0.15) / 0.15);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.font = 'bold 10px sans-serif';
+      const tw = ctx.measureText(m.text).width + 14;
+      const bh = 20;
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.88)';
+      ctx.strokeStyle = m.color;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(bx - tw / 2, by - bh / 2, tw, bh, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#eef6ff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(m.text, bx, by + 0.5);
+      ctx.restore();
+    }
+
     if ((isOH || mut.erosion >= 50) && Math.random() < (isOH ? 0.55 : 0.2)) {
       runtime.particles.push({
         x: px + (Math.random() - 0.5) * 22,
@@ -1989,7 +2114,9 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       state.overdriveTimer -= dt;
       if (state.overdriveTimer <= 0) {
         state.overdriveTimer = 0;
-        state.overheatTimer = getOverheatDuration(state, data);
+        state.overheatTimer = getOverheatDuration(state, data) + (runtime.overclockPenaltySec || 0);
+        state.overclockLevel = 0;
+        runtime.overclockPenaltySec = 0;
         fireLogTrigger(state, data, 'first_oh', {}, true, callbacks.onLogUpdate);
       }
     } else if (state.overheatTimer > 0) {
@@ -2026,18 +2153,18 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       if (runtime.pendingEchoes[i].delay <= 0) {
         const echo = runtime.pendingEchoes.splice(i, 1)[0];
         if (runtime.enemy.hp > 0 && !runtime.endingCinematic) {
+          const eMuz = getPlayerMuzzlePos(mut, isOD, 0);
           runtime.muzzleFlashes.push({
-      x: sx + 8,
-      y: sy,
-      color: isCrit ? '#ff2e55' : mut.accent,
-      r: isOD ? 22 : isCrit ? 17 : 11,
-      life: 0.09,
-      maxLife: 0.09
-    });
-
-    runtime.lasers.push({
-            sx: canvasW * 0.25,
-            sy: canvasH * 0.52 + (Math.random() - 0.5) * 32,
+            x: eMuz.x,
+            y: eMuz.y,
+            color: '#7ce2ff',
+            r: 10,
+            life: 0.08,
+            maxLife: 0.08
+          });
+          runtime.lasers.push({
+            sx: eMuz.x,
+            sy: eMuz.y,
             ex: canvasW * 0.72,
             ey: canvasH * 0.48 + (Math.random() - 0.5) * 18,
             color: '#7ce2ff',
@@ -2054,7 +2181,34 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     }
 
     if (!runtime.endingCinematic) {
-      runtime.attackCooldown -= dt;
+      if (state.ghostUnit && runtime.enemy.hp > 0 && !runtime.endingCinematic) {
+      runtime.ghostCooldown -= dt;
+      if (runtime.ghostCooldown <= 0) {
+        runtime.ghostCooldown = isOD ? 0.85 : 1.65;
+        const ghostAmp = state.runPatches?.ghost_amp ? Math.pow(2.2, state.runPatches.ghost_amp) : 1;
+        const ghostRatio = (0.22 + Math.min(0.38, (state.totalReboots || 1) * 0.04)) * ghostAmp;
+        const freezeMult = getFreezeDamageMultiplier(state, data);
+        const gDmg = Math.max(1, Math.floor(safeNum(stats.atk * ghostRatio * freezeMult, 1)));
+        const gx = canvasW * 0.24 - 22;
+        const gy = canvasH * 0.52 - 40 + Math.sin(runtime.time * 4.2) * 5;
+        const ex = canvasW * 0.72 + (Math.random() - 0.5) * 14;
+        const ey = canvasH * 0.48 + (Math.random() - 0.5) * 16;
+        runtime.muzzleFlashes.push({ x: gx, y: gy, color: '#c8a6ff', r: 9, life: 0.09, maxLife: 0.09 });
+        runtime.lasers.push({
+          sx: gx, sy: gy, ex, ey,
+          color: '#c8a6ff',
+          blackCore: false,
+          width: isOD ? 4.2 : 2.6,
+          dashed: true,
+          critLock: false,
+          life: 0.14,
+          maxLife: 0.14
+        });
+        applyDamage(gDmg, false, 'echo', 0);
+      }
+    }
+
+    runtime.attackCooldown -= dt;
       if (runtime.attackCooldown <= 0) {
         performPlayerAttack();
         runtime.attackCooldown = 1 / stats.spd;
@@ -2118,6 +2272,14 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       sl.y += sl.vy * dt;
       sl.life -= dt;
       if (sl.life <= 0) runtime.deathSlices.splice(i, 1);
+    }
+    if (runtime.monologue.timer > 0) {
+      runtime.monologue.timer = Math.max(0, runtime.monologue.timer - dt);
+    } else if (!runtime.endingCinematic) {
+      runtime.monologue.cooldown -= dt;
+      if (runtime.monologue.cooldown <= 0) {
+        pickIdleMonologue(mut);
+      }
     }
     if (runtime.chainTimer > 0) {
       runtime.chainTimer -= dt;
@@ -2317,6 +2479,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     resizeCanvas,
     spawnEnemy,
     triggerOverdrive,
+    triggerOverclock,
     triggerActiveSkill,
     handleCanvasTap,
     step,

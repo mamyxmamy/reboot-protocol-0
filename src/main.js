@@ -106,6 +106,12 @@ async function boot() {
       onLogUpdate: () => ui?.renderLogTicker(true),
       onHudSync: () => ui?.updateHud(),
       onPanelsSync: () => ui?.renderPanels(),
+      onHackChoices: (choices, floor) => {
+        if (!ui) return;
+        const anyModalOpen = document.querySelector(".modal-backdrop.open");
+        if (!anyModalOpen) ui.openHackModal(choices, floor);
+        ui.updateHud();
+      },
       onSave: () => saveGame(state, data),
       onAchievements: (achs) => {
         if (achs.length) ui?.showBanner(`★ 実績解除: ${achs[0].name} (${achs[0].bonusLabel})`);
@@ -161,6 +167,19 @@ async function boot() {
       saveGame(state, data);
     },
 
+    onSelectHackPatch(id) {
+      AudioFX.unlock();
+      if (!state.runPatches) state.runPatches = {};
+      state.runPatches[id] = (state.runPatches[id] || 0) + 1;
+      state.pendingHackChoices = null;
+      ui.closeHackModal();
+      AudioFX.playAlert(true);
+      ui.showBanner('☣ 異常コードをインストールしました');
+      ui.renderPanels();
+      ui.updateHud();
+      saveGame(state, data);
+    },
+
     onBuyProtocol(id) {
       AudioFX.unlock();
       const proto = data.rebootProtocols.protocols.find(x => x.id === id);
@@ -185,8 +204,17 @@ async function boot() {
     const gain = getRebootCoreGain(state, data);
     if (gain <= 0) return;
 
+    const prevMut = getMutationInfo(state);
+    state.ghostUnit = {
+      spriteKey: prevMut.spriteKey || prevMut.spec || 'scrap',
+      spec: prevMut.spec || 'scrap',
+      name: prevMut.name || '廃棄機体',
+      reboots: (state.totalReboots || 0) + 1
+    };
+
     state.core = Math.floor(safeNum(state.core + gain));
     state.totalReboots = (state.totalReboots || 0) + 1;
+    state.overclockLevel = 0;
     state.floor = 1;
     state.maxFloorThisRun = 1;
     state.mobsDefeatedOnFloor = 0;
@@ -195,6 +223,8 @@ async function boot() {
     state.runAttackCount = 0;
     state.upgrades = { atk: 0, spd: 0, crit: 0, gain: 0 };
     state.passives = { overkill: false, glitchEcho: false, critResonance: false, remnantAssimilation: false };
+    state.runPatches = {};
+    state.pendingHackChoices = null;
     state.data = getInitDataAmount(state.protocols.initData || 0, data);
     state.overdriveGauge = 0;
     state.overdriveTimer = 0;
@@ -209,7 +239,13 @@ async function boot() {
     battle.runtime.chromaFlash = 0.3;
     battle.runtime.screenShake = 10;
     AudioFX.playAlert(true);
-    ui.showBanner(`REBOOT #${state.totalReboots} — +${gain} CORE`);
+    ui.playRebootBiosOverlay({
+      rebootNum: state.totalReboots,
+      coreGain: gain,
+      totalCore: state.core,
+      ghostName: state.ghostUnit.name
+    });
+    ui.showBanner(`REBOOT #${state.totalReboots} — +${gain} CORE / 残骸ゴースト連携`);
 
     const mut = getMutationInfo(state);
     if (state.totalReboots === 1) {
@@ -248,8 +284,26 @@ async function boot() {
 
   ui.el.odBtn.addEventListener('click', () => {
     AudioFX.unlock();
-    battle.triggerOverdrive();
+    if (state.overdriveTimer > 0) {
+      battle.triggerOverclock();
+    } else {
+      battle.triggerOverdrive();
+    }
   });
+  if (ui.el.rebootBiosOverlay) {
+    ui.el.rebootBiosOverlay.addEventListener('click', () => ui.closeRebootBiosOverlay());
+  }
+  if (ui.el.hackModalClose) {
+    ui.el.hackModalClose.addEventListener('click', () => ui.closeHackModal());
+  }
+  if (ui.el.patchStrip) {
+    ui.el.patchStrip.addEventListener('click', () => {
+      if (Array.isArray(state.pendingHackChoices) && state.pendingHackChoices.length) {
+        AudioFX.playTap();
+        ui.openHackModal(state.pendingHackChoices);
+      }
+    });
+  }
 
   ui.el.skillDevourBtn.addEventListener('click', () => {
     AudioFX.unlock();

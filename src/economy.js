@@ -1,3 +1,24 @@
+export const ANOMALY_PATCHES = [
+  { id: 'backflow', name: '[BUG: 排熱逆流]', color: '#ff7b3b', desc: '過熱(OH)中の速度低下を無効化し、OH中の攻撃力 ×2.4' },
+  { id: 'glass_cannon', name: '[BUG: 背水出力]', color: '#ff2e55', desc: 'ボス制限時間 -3.5秒の代わりに、全攻撃力 ×1.75' },
+  { id: 'chain_nova', name: '[BUG: 連鎖崩壊]', color: '#ffd76a', desc: '敵撃破時、次の敵へ ATK×2.5 の崩壊衝撃波' },
+  { id: 'blood_siphon', name: '[BUG: 貪食回路]', color: '#50ff9e', desc: '獲得DATA ×1.55 ＆ 撃破ごとに暴走ゲージ +4%' },
+  { id: 'crit_overload', name: '[BUG: 致命演算]', color: '#ff4d7d', desc: '会心率 +15% ＆ 会心ダメージ倍率 +1.2' },
+  { id: 'hyper_clock', name: '[BUG: 違法クロック]', color: '#38e8ff', desc: '攻撃速度 +35% ＆ アクティブスキルCT -20%' },
+  { id: 'ghost_amp', name: '[BUG: 亡霊共鳴]', color: '#c8a6ff', desc: '残骸ゴースト火力 ×2.2（不在時は自機ATK ×1.35）' },
+  { id: 'oc_safety', name: '[BUG: 暴走延長]', color: '#ff9900', desc: 'OVERDRIVE持続 +3.0秒 ＆ 二重解除(OC)過熱半減' },
+  { id: 'boss_killer', name: '[BUG: 対中枢特効]', color: '#ff3b6b', desc: 'ボス戦中のみ攻撃力 ×1.85' }
+];
+
+export function rollAnomalyPatchChoices(state) {
+  const owned = state.runPatches || {};
+  const pool = [...ANOMALY_PATCHES];
+  const fresh = pool.filter(p => !owned[p.id]);
+  const src = fresh.length >= 3 ? fresh : pool.filter(p => (owned[p.id] || 0) < 3);
+  const picks = (src.length >= 3 ? src : pool).sort(() => Math.random() - 0.5).slice(0, 3);
+  return picks.map(p => p.id);
+}
+
 // src/economy.js
 // Safe big-number math, formatting, cost formulas, endless anomalies, and stat aggregation.
 
@@ -159,9 +180,10 @@ export function getOverheatDuration(state, data) {
 export function getBossTimeLimit(state, data) {
   const base = data.upgrades.economy.bossTimeLimit;
   const hasClock = (state.equippedModules || []).includes('clock');
-  if (!hasClock) return base;
   const mod = data.abilities.bossModules.find(m => m.id === 'clock');
-  return base + (mod?.bossTimerBonusSec ?? 8);
+  const bonus = hasClock ? (mod?.bossTimerBonusSec ?? 8) : 0;
+  const glassPenalty = (state.runPatches?.glass_cannon || 0) * 3.5;
+  return Math.max(10, base + bonus - glassPenalty);
 }
 
 export function getStats(state, data, mut) {
@@ -201,6 +223,15 @@ export function getStats(state, data, mut) {
       const bonus = hasSeraph ? (3.0 - baseOd) * crossRatio : 0;
       atk = safeNum(atk * (baseOd + bonus));
     }
+    const ocMult = [1.0, 1.5, 2.1, 3.0][state.overclockLevel || 0] || 1.0;
+    atk = safeNum(atk * ocMult);
+  }
+  const rp = state.runPatches || {};
+  if (rp.glass_cannon) atk = safeNum(atk * safePow(1.75, rp.glass_cannon));
+  if (rp.backflow && isOH) atk = safeNum(atk * safePow(2.4, rp.backflow));
+  if (rp.ghost_amp && !state.ghostUnit) atk = safeNum(atk * safePow(1.35, rp.ghost_amp));
+  if (rp.boss_killer && (state.floor % (eco.bossInterval || 5) === 0) && state.bossFailedFloor !== state.floor) {
+    atk = safeNum(atk * safePow(1.85, rp.boss_killer));
   }
 
   // SPD
@@ -214,7 +245,8 @@ export function getStats(state, data, mut) {
       spd *= (baseOd + bonus);
     }
   }
-  if (isOH) {
+  if (rp.hyper_clock) spd *= safePow(1.35, rp.hyper_clock);
+  if (isOH && !rp.backflow) {
     let penalty = Math.max(0.18, 0.55 - (p.thermalMastery || 0) * 0.06);
     if (hasAegis) {
       const aegisMod = data.abilities.bossModules.find(m => m.id === 'aegis');
@@ -222,11 +254,11 @@ export function getStats(state, data, mut) {
     }
     spd *= (1 - penalty);
   }
-  spd = Math.min(isOD ? 26 : 14, Math.max(0.4, spd));
+  spd = Math.min(isOD ? 28 : 16, Math.max(0.4, spd));
 
   // CRIT
-  let critRate = Math.min(0.85, 0.05 + u.crit * 0.032);
-  let critMult = 1.8 + u.crit * 0.16 + (anomaly?.critMultBonus ?? 0);
+  let critRate = Math.min(0.95, 0.05 + u.crit * 0.032 + (rp.crit_overload || 0) * 0.15);
+  let critMult = 1.8 + u.crit * 0.16 + (anomaly?.critMultBonus ?? 0) + (rp.crit_overload || 0) * 1.2;
   if (isOD) {
     if (mut.spec === 'crit' || mut.spec === 'composite' || (mut.activeAxes || []).includes('crit')) {
       const overflow = Math.max(0, (0.05 + u.crit * 0.032) - 0.5);
@@ -242,7 +274,7 @@ export function getStats(state, data, mut) {
   // GAIN
   const gainPerLv = eco.gainPerLv ?? 0.3;
   const gainGrowth = eco.gainGrowth ?? 1.015;
-  let gainMult = safeNum((1 + u.gain * gainPerLv * safePow(gainGrowth, u.gain)) * ach.dataMult, 1);
+  let gainMult = safeNum((1 + u.gain * gainPerLv * safePow(gainGrowth, u.gain)) * ach.dataMult * (rp.blood_siphon ? safePow(1.55, rp.blood_siphon) : 1), 1);
   if (isOD) {
     if (mut.spec === 'gain' || mut.spec === 'composite' || (mut.activeAxes || []).includes('gain')) {
       gainMult = safeNum(gainMult * 3.2);

@@ -1993,3 +1993,213 @@ html, body {
   border-color: rgba(255, 255, 255, 0.16);
   color: #8ea4bf;
 }
+
+
+/* ===== SIGNATURE MECHANICS: BIOS REBOOT, GHOST ECHO, OVERCLOCK, OS TAKEOVER (REV.04.1) ===== */
+.bios-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: #03060a;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+}
+
+.bios-overlay.open {
+  display: flex;
+  animation: biosFadeIn 0.16s ease-out;
+}
+
+@keyframes biosFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.bios-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.25) 0px,
+    rgba(0, 0, 0, 0.25) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+}
+
+.bios-terminal {
+  width: 100%;
+  max-width: 390px;
+  border: 1px solid rgba(255, 46, 85, 0.55);
+  background: rgba(6, 10, 16, 0.96);
+  border-radius: 8px;
+  padding: 16px 14px;
+  box-shadow: 0 0 28px rgba(255, 46, 85, 0.32);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.bios-header {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ff2e55;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid rgba(255, 46, 85, 0.35);
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.bios-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 112px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #50ff9e;
+}
+
+.bios-line.warn { color: #ffd76a; }
+.bios-line.corrupt { color: #ff446d; font-weight: 800; }
+
+.bios-hint {
+  margin-top: 12px;
+  text-align: right;
+  font-size: 9.5px;
+  color: #7c92ad;
+  letter-spacing: 0.08em;
+}
+
+.ghost-strip {
+  margin-bottom: 7px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(24, 14, 42, 0.92), rgba(10, 26, 38, 0.9));
+  border: 1px solid rgba(164, 112, 255, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #dfc8ff;
+}
+
+.ghost-strip strong {
+  color: #7ce2ff;
+}
+
+#overdrive-btn.overclock {
+  border-color: #ffd76a !important;
+  box-shadow: 0 0 14px rgba(255, 46, 85, 0.72), inset 0 0 10px rgba(255, 215, 106, 0.35);
+  animation: ocJitter 0.22s infinite;
+}
+
+#overdrive-btn.overclock #overdrive-fill {
+  background: linear-gradient(90deg, #ff0044, #ff6b00, #ffd76a) !important;
+}
+
+@keyframes ocJitter {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1px, 0.5px); }
+  75% { transform: translate(1px, -0.5px); }
+}
+
+#app[data-erosion-stage="2"] .tab-btn {
+  letter-spacing: 0.04em;
+}
+
+
+/* ===== ANOMALY PATCH STRIP & 3-CHOICE HACK MODAL (REV.04.2) ===== */
+.patch-strip {
+  margin-bottom: 7px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgba(36, 10, 22, 0.92), rgba(14, 18, 30, 0.92));
+  border: 1px solid rgba(255, 46, 85, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: #ffd0dc;
+  flex-wrap: wrap;
+}
+
+.patch-strip.pending {
+  border-color: #ffd76a;
+  box-shadow: 0 0 10px rgba(255, 215, 106, 0.35);
+  cursor: pointer;
+}
+
+.patch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.patch-chip {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 46, 85, 0.18);
+  border: 1px solid rgba(255, 85, 119, 0.45);
+  color: #ff9bb0;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.hack-modal-box {
+  border-color: rgba(255, 46, 85, 0.65);
+  box-shadow: 0 0 28px rgba(255, 46, 85, 0.3);
+}
+
+.hack-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hack-choice-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 232, 255, 0.35);
+  border-left: 4px solid #ff2e55;
+  background: linear-gradient(135deg, rgba(16, 22, 36, 0.96), rgba(26, 12, 24, 0.94));
+  color: #eef5ff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.hack-choice-btn:active {
+  transform: scale(0.985);
+}
+
+.hack-choice-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.hack-choice-tag {
+  font-size: 9.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 46, 85, 0.25);
+  color: #ff99b3;
+}
+
+.hack-choice-desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #bfd4ec;
+}
