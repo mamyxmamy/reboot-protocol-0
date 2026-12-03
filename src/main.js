@@ -566,6 +566,16 @@ async function boot() {
   });
 
   window.addEventListener('resize', () => battle.resizeCanvas());
+  window.addEventListener('pageshow', () => {
+    battle.resizeCanvas();
+    setTimeout(() => battle.resizeCanvas(), 120);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      battle.resizeCanvas();
+      setTimeout(() => battle.resizeCanvas(), 120);
+    }
+  });
   setInterval(() => saveGame(state, data), 10000);
 
   window.__RP0__ = { state, data, battle, ui, executeReboot, checkMutationChange };

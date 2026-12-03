@@ -1,5 +1,5 @@
 // sw.js — Network-First for app code/data, Cache-First for media assets
-const CACHE_NAME = 'reboot-protocol-0-v4-2';
+const CACHE_NAME = 'reboot-protocol-0-v4-6';
 const CORE_SHELL = [
   './',
   './index.html',

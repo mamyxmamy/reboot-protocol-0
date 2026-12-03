@@ -117,14 +117,27 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     monologue: { text: "", timer: 0, maxTimer: 2.2, cooldown: 3.5, color: "#8ea4bf" }
   };
 
+  let currentDpr = Math.min(window.devicePixelRatio || 1, 2);
   function resizeCanvas() {
-    const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvasW = Math.max(200, Math.floor(rect.width));
-    canvasH = Math.max(180, Math.floor(rect.height));
-    canvas.width = canvasW * dpr;
-    canvas.height = canvasH * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const parent = canvas.parentElement;
+    if (!parent) return;
+    const rect = parent.getBoundingClientRect();
+    if (rect.width < 50 || rect.height < 50) return;
+    currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextW = Math.max(200, Math.floor(rect.width));
+    const nextH = Math.max(180, Math.floor(rect.height));
+    const targetPw = Math.round(nextW * currentDpr);
+    const targetPh = Math.round(nextH * currentDpr);
+    if (canvasW !== nextW || canvasH !== nextH || canvas.width !== targetPw || canvas.height !== targetPh) {
+      canvasW = nextW;
+      canvasH = nextH;
+      canvas.width = targetPw;
+      canvas.height = targetPh;
+    }
+    ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
+  }
+  if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+    new ResizeObserver(() => resizeCanvas()).observe(canvas.parentElement);
   }
 
   function setUnitMonologue(text, color = '#9cc4e8', duration = 2.2) {
@@ -530,7 +543,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
 
     if (e.isBoss) {
       const defeatedFloor = state.floor;
-      recordArchiveBoss(state, defeatedFloor);
+      try { recordArchiveBoss(state, defeatedFloor); } catch (err) { console.error(err); }
       state.bossFailedFloor = null;
       state.floor++;
       state.mobsDefeatedOnFloor = 0;
@@ -538,46 +551,52 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       if (state.floor > state.highestFloorEver) state.highestFloorEver = state.floor;
       runtime.screenShake = 10;
       runtime.hitstopTimer = 0.05;
-      AudioFX.vibrate([40, 30, 80]);
+      try { AudioFX.vibrate([40, 30, 80]); } catch (_) {}
       runtime.chromaFlash = 0.22;
 
-      const unlocked = applyBossDefeatUnlocks(state, defeatedFloor, data);
-      for (const item of unlocked) {
-        fireLogTrigger(state, data, item.trigger, {}, true, callbacks.onLogUpdate);
-        callbacks.showBanner(item.banner);
-        AudioFX.playAlert(true);
-        if (item.type === 'l10' || item.type.startsWith('mod_')) {
-          runtime.hitstopTimer = 0.11;
-          runtime.chromaFlash = 0.38;
-          runtime.rings.push({ x: ex, y: ey, r: 10, maxR: 185, color: '#ffd76a', life: 0.55, maxLife: 0.55 });
-          runtime.rings.push({ x: px, y: py, r: 8, maxR: 120, color: '#ff2e55', life: 0.45, maxLife: 0.45 });
-          for (let k = 0; k < 14; k++) {
-            runtime.tethers.push({
-              x: ex + (Math.random() - 0.5) * 40,
-              y: ey + (Math.random() - 0.5) * 40,
-              tx: px,
-              ty: py,
-              life: 0.65,
-              maxLife: 0.65
-            });
+      try {
+        const unlocked = applyBossDefeatUnlocks(state, defeatedFloor, data);
+        for (const item of unlocked) {
+          fireLogTrigger(state, data, item.trigger, {}, true, callbacks.onLogUpdate);
+          callbacks.showBanner(item.banner);
+          AudioFX.playAlert(true);
+          if (item.type === 'l10' || item.type.startsWith('mod_')) {
+            runtime.hitstopTimer = 0.11;
+            runtime.chromaFlash = 0.38;
+            runtime.rings.push({ x: ex, y: ey, r: 10, maxR: 185, color: '#ffd76a', life: 0.55, maxLife: 0.55 });
+            runtime.rings.push({ x: px, y: py, r: 8, maxR: 120, color: '#ff2e55', life: 0.45, maxLife: 0.45 });
+            for (let k = 0; k < 14; k++) {
+              runtime.tethers.push({
+                x: ex + (Math.random() - 0.5) * 40,
+                y: ey + (Math.random() - 0.5) * 40,
+                tx: px,
+                ty: py,
+                life: 0.65,
+                maxLife: 0.65
+              });
+            }
+            if (callbacks.showCutIn) callbacks.showCutIn(`⚡ MODULE ASSIMILATED // ${item.banner.replace('⚠ 奪取: ', '')}`, 'boss');
           }
-          if (callbacks.showCutIn) callbacks.showCutIn(`⚡ MODULE ASSIMILATED // ${item.banner.replace('⚠ 奪取: ', '')}`, 'boss');
         }
-      }
+      } catch (err) { console.error(err); }
 
       if (defeatedFloor === eco.endingFloor && !state.l100Cleared) {
         state.l100Cleared = true;
         state.endlessUnlocked = true;
-        fireLogTrigger(state, data, 'l100_clear', {}, true, callbacks.onLogUpdate);
-        callbacks.showBanner('⚠ LAYER 100 統括AIコア捕食完了');
+        try {
+          fireLogTrigger(state, data, 'l100_clear', {}, true, callbacks.onLogUpdate);
+          callbacks.showBanner('⚠ LAYER 100 統括AIコア捕食完了');
+        } catch (err) { console.error(err); }
         triggerL100Ending = true;
       }
 
       if (defeatedFloor !== eco.endingFloor) {
-        state.pendingHackChoices = rollAnomalyPatchChoices(state);
-        if (callbacks.onHackChoices) callbacks.onHackChoices(state.pendingHackChoices, defeatedFloor);
+        try {
+          state.pendingHackChoices = rollAnomalyPatchChoices(state);
+          if (callbacks.onHackChoices) callbacks.onHackChoices(state.pendingHackChoices, defeatedFloor);
+        } catch (err) { console.error(err); }
       }
-      checkNarrativeTriggers(state, data, callbacks.onLogUpdate);
+      try { checkNarrativeTriggers(state, data, callbacks.onLogUpdate); } catch (err) { console.error(err); }
     } else if (state.bossFailedFloor !== null) {
       state.mobsDefeatedOnFloor = (state.mobsDefeatedOnFloor + 1) % eco.mobsPerFloor;
     } else {
@@ -587,12 +606,14 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         state.mobsDefeatedOnFloor = 0;
         if (state.floor > state.maxFloorThisRun) state.maxFloorThisRun = state.floor;
         if (state.floor > state.highestFloorEver) state.highestFloorEver = state.floor;
-        checkNarrativeTriggers(state, data, callbacks.onLogUpdate);
+        try { checkNarrativeTriggers(state, data, callbacks.onLogUpdate); } catch (err) { console.error(err); }
       }
     }
 
-    const newAchs = checkAchievements(state, data);
-    if (newAchs.length) callbacks.onAchievements(newAchs);
+    try {
+      const newAchs = checkAchievements(state, data);
+      if (newAchs.length) callbacks.onAchievements(newAchs);
+    } catch (err) { console.error(err); }
 
     const nextCarry = (state.passives?.overkill && chainDepth < 3 && overkillAmount > 0 && !triggerL100Ending)
       ? overkillAmount
@@ -662,6 +683,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
   }
 
   function performPlayerAttack() {
+    if (!runtime.enemy || runtime.enemy.hp <= 0) {
+      spawnEnemy(0, 0);
+      return;
+    }
     const eco = data.upgrades.economy;
     const mut = getMutationInfo(state);
     const stats = getStats(state, data, mut);
@@ -1390,7 +1415,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     if (runtime.monologue.timer > 0 && runtime.monologue.text && !runtime.endingCinematic) {
       const m = runtime.monologue;
       const stagePx = [72, 92, 114, 136, 158][mut.stage ?? 0] || 92;
-      const by = Math.max(46, py - stagePx * 0.52 - 12);
+      const by = Math.max(66, py - stagePx * 0.52 - 10);
       const bx = Math.max(62, px + 8);
       const alpha = Math.min(1, m.timer / 0.35, (m.maxTimer - m.timer + 0.15) / 0.15);
       ctx.save();
@@ -1402,7 +1427,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       ctx.strokeStyle = m.color;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(bx - tw / 2, by - bh / 2, tw, bh, 6);
+      if (typeof ctx.roundRect === "function") ctx.roundRect(bx - tw / 2, by - bh / 2, tw, bh, 6); else ctx.rect(bx - tw / 2, by - bh / 2, tw, bh);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#eef6ff';
@@ -2053,6 +2078,14 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
   }
 
   function step(rawDt) {
+    const parentRect = canvas.parentElement?.getBoundingClientRect();
+    const dprNow = Math.min(window.devicePixelRatio || 1, 2);
+    if (parentRect && parentRect.width >= 50 && parentRect.height >= 50) {
+      if (Math.abs(Math.floor(parentRect.width) - canvasW) > 1 || Math.abs(Math.floor(parentRect.height) - canvasH) > 1 || dprNow !== currentDpr) {
+        resizeCanvas();
+      }
+    }
+    ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0);
     state.totalPlaySeconds = safeNum((state.totalPlaySeconds || 0) + rawDt);
 
     // Hitstop pauses battle simulation briefly for punchy impact
@@ -2208,10 +2241,16 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       }
     }
 
-    runtime.attackCooldown -= dt;
+    if (runtime.enemy.hp <= 0 && !runtime.endingCinematic) {
+        spawnEnemy(0, 0);
+      }
+      if (runtime.enemy.isBoss && !isFrozen) {
+        runtime.enemy.timer = Math.max(0, runtime.enemy.timer - dt);
+      }
+      runtime.attackCooldown -= dt;
       if (runtime.attackCooldown <= 0) {
+        runtime.attackCooldown = 1 / Math.max(0.4, safeNum(stats.spd, 1.15));
         performPlayerAttack();
-        runtime.attackCooldown = 1 / stats.spd;
       }
 
       // Auto Boss Retry every 15s while farming after a failed boss
@@ -2248,7 +2287,6 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       }
 
       if (runtime.enemy.isBoss && !isFrozen) {
-        runtime.enemy.timer -= dt;
         if (runtime.enemy.timer <= 0) {
           state.bossFailedFloor = state.floor;
           state.floor = Math.max(1, state.floor - 1);

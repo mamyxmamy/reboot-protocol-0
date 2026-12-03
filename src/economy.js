@@ -215,8 +215,14 @@ export function getStats(state, data, mut) {
   const atkPerLv = eco.atkPerLv ?? 3.0;
   const atkGrowth = eco.atkGrowth ?? 1.036;
   let atk = safeNum((atkBase + u.atk * atkPerLv * safePow(atkGrowth, u.atk)) * coreAtkMult * remnantMult * ach.atkMult, 4);
+  const axes = mut.activeAxes || [];
+  const hasAtkOd = mut.spec === 'atk' || mut.spec === 'composite' || axes.includes('atk') || u.atk >= 60;
+  const hasSpdOd = mut.spec === 'spd' || mut.spec === 'composite' || axes.includes('spd') || u.spd >= 60;
+  const hasCritOd = mut.spec === 'crit' || mut.spec === 'composite' || axes.includes('crit') || u.crit >= 60;
+  const hasGainOd = mut.spec === 'gain' || mut.spec === 'composite' || axes.includes('gain') || u.gain >= 60;
+
   if (isOD) {
-    if (mut.spec === 'atk' || mut.spec === 'composite' || (mut.activeAxes || []).includes('atk')) {
+    if (hasAtkOd) {
       atk = safeNum(atk * 3.0);
     } else {
       const baseOd = 1.75;
@@ -234,10 +240,10 @@ export function getStats(state, data, mut) {
     atk = safeNum(atk * safePow(1.85, rp.boss_killer));
   }
 
-  // SPD
+  // SPD (excess speed beyond frame cap converts into multi-hit ATK power so leveling SPD never stalls)
   let spd = 1.15 + u.spd * 0.22;
   if (isOD) {
-    if (mut.spec === 'spd' || mut.spec === 'composite' || (mut.activeAxes || []).includes('spd')) {
+    if (hasSpdOd) {
       spd *= 2.8;
     } else {
       const baseOd = 1.45;
@@ -254,13 +260,19 @@ export function getStats(state, data, mut) {
     }
     spd *= (1 - penalty);
   }
-  spd = Math.min(isOD ? 28 : 16, Math.max(0.4, spd));
+  const spdCap = isOD ? 28 : 16;
+  const rawSpd = Math.max(0.4, safeNum(spd, 1.15));
+  if (rawSpd > spdCap) {
+    const excessRatio = (rawSpd - spdCap) / spdCap;
+    atk = safeNum(atk * (1 + excessRatio * 0.5));
+  }
+  spd = Math.min(spdCap, rawSpd);
 
   // CRIT
   let critRate = Math.min(0.95, 0.05 + u.crit * 0.032 + (rp.crit_overload || 0) * 0.15);
   let critMult = 1.8 + u.crit * 0.16 + (anomaly?.critMultBonus ?? 0) + (rp.crit_overload || 0) * 1.2;
   if (isOD) {
-    if (mut.spec === 'crit' || mut.spec === 'composite' || (mut.activeAxes || []).includes('crit')) {
+    if (hasCritOd) {
       const overflow = Math.max(0, (0.05 + u.crit * 0.032) - 0.5);
       critRate = 1.0;
       critMult += 1.2 + overflow * 4.0;
@@ -276,7 +288,7 @@ export function getStats(state, data, mut) {
   const gainGrowth = eco.gainGrowth ?? 1.015;
   let gainMult = safeNum((1 + u.gain * gainPerLv * safePow(gainGrowth, u.gain)) * ach.dataMult * (rp.blood_siphon ? safePow(1.55, rp.blood_siphon) : 1), 1);
   if (isOD) {
-    if (mut.spec === 'gain' || mut.spec === 'composite' || (mut.activeAxes || []).includes('gain')) {
+    if (hasGainOd) {
       gainMult = safeNum(gainMult * 3.2);
     } else {
       const baseOd = 1.4;

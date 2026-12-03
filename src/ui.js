@@ -490,6 +490,9 @@ export function createUI({ state, data, battle, actions }) {
     const unlocked = isErosionTabUnlocked(state);
     el.erosionLockNotice.style.display = unlocked ? 'none' : 'block';
     el.erosionContent.style.display = unlocked ? 'flex' : 'none';
+    el.erosionContent.style.flexDirection = 'column';
+    el.erosionContent.style.gap = '8px';
+    el.erosionContent.style.width = '100%';
     if (!unlocked) return;
 
     const autoSkillUnlocked = (state.protocols.autoSkills || 0) >= 1;
