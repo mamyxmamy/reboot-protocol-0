@@ -1,0 +1,118 @@
+{
+  "activeSkills": [
+    {
+      "id": "devour",
+      "shortLabel": "捕食",
+      "name": "強制捕食 (DEVOUR)",
+      "unlockBossFloor": 5,
+      "cooldown": 18,
+      "damageMult": 6.0,
+      "executeMobRatio": 0.25,
+      "executeBossRatio": 0.12,
+      "executeDataBonus": 0.6,
+      "executeGaugeGain": 15,
+      "desc": "敵へ強撃。HP25%以下（ボス12%以下）なら即死捕食し、獲得DATA+60%＆暴走ゲージ+15%。",
+      "color": "#ff3b5c"
+    },
+    {
+      "id": "freeze",
+      "shortLabel": "凍結",
+      "name": "クロック停止 (FREEZE)",
+      "unlockBossFloor": 15,
+      "cooldown": 35,
+      "duration": 5.0,
+      "damageTakenMult": 1.5,
+      "desc": "5秒間ボス制限タイマーを完全停止し、敵の被ダメージを1.5倍にする。",
+      "color": "#38e8ff"
+    }
+  ],
+  "mutationPassives": [
+    {
+      "id": "overkill",
+      "name": "過剰出力伝播",
+      "linkedStat": "atk",
+      "unlockStatLv": 8,
+      "cost": 650,
+      "carryRatio": 1.0,
+      "desc": "敵撃破時の余剰ダメージ（オーバーキル分）を次の敵へそのまま継承する。",
+      "color": "#ff496c"
+    },
+    {
+      "id": "glitchEcho",
+      "name": "グリッチ残響",
+      "linkedStat": "spd",
+      "unlockStatLv": 8,
+      "cost": 850,
+      "procChance": 0.2,
+      "echoDamageRatio": 0.65,
+      "delaySec": 0.12,
+      "desc": "攻撃時20%の確率で、ノイズを纏った偽攻撃がワンテンポ遅れて二重発生する。",
+      "color": "#38e8ff"
+    },
+    {
+      "id": "critResonance",
+      "name": "臨界共振",
+      "linkedStat": "crit",
+      "unlockStatLv": 8,
+      "cost": 1100,
+      "gaugePerCrit": 1.5,
+      "desc": "クリティカル発生ごとに暴走ゲージが+1.5%増加する。",
+      "color": "#ff70a6"
+    },
+    {
+      "id": "remnantAssimilation",
+      "name": "残骸同化",
+      "linkedStat": "gain",
+      "unlockStatLv": 8,
+      "cost": 950,
+      "atkBonusPerKill": 0.015,
+      "desc": "その周回中の累計撃破数に応じて攻撃力が青天井で微増し続ける（+1.5%/撃破）。",
+      "color": "#50ff9e"
+    }
+  ],
+  "bossModules": [
+    {
+      "id": "press",
+      "name": "廃材圧縮プレス",
+      "sourceBossFloor": 10,
+      "sourceBossName": "L10 焼却圧縮機",
+      "everyNHits": 5,
+      "currentHpDamageRatio": 0.08,
+      "minAtkMult": 1.5,
+      "desc": "5回攻撃ごとに敵の現在HPの8%を削る割合重撃（ボス上限: ATK×12）。",
+      "color": "#ff9900",
+      "bossMaxAtkMult": 12.0
+    },
+    {
+      "id": "clock",
+      "name": "クロック改竄回路",
+      "sourceBossFloor": 25,
+      "sourceBossName": "L25 検疫中枢",
+      "cooldownReduction": 0.35,
+      "bossTimerBonusSec": 8,
+      "desc": "アクティブスキル2種のCTを35%短縮＋ボス制限時間を+8秒延長。",
+      "color": "#38e8ff"
+    },
+    {
+      "id": "aegis",
+      "name": "反転イージス炉",
+      "sourceBossFloor": 45,
+      "sourceBossName": "L45 イージス艦",
+      "overheatPenaltyMult": 0.5,
+      "shockwaveAtkMult": 12.0,
+      "desc": "オーバーヒート中の速度低下を半減し、冷却完了時に蓄積熱量で特大衝撃波。",
+      "color": "#ff6b35"
+    },
+    {
+      "id": "seraph",
+      "name": "堕天の残滓",
+      "sourceBossFloor": 70,
+      "sourceBossName": "L70 決戦翼機",
+      "crossSpecRatio": 0.5,
+      "desc": "暴走中、現在の特化系統以外の暴走効果も50%の威力で同時発動。",
+      "color": "#ffd76a"
+    }
+  ],
+  "baseModuleSlots": 2,
+  "maxModuleSlots": 3
+}

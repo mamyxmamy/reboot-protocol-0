@@ -1,0 +1,75 @@
+{
+  "glitchChars": "█▓▒░#@%!?/\\",
+  "triggers": {
+    "start": [
+      { "tag": "SYS", "type": "sys", "text": "廃棄機体 #00 起動。残存出力 4%。正常な稼働は保証されません。" }
+    ],
+    "f5": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "廃棄管理班：焼却炉前に処理漏れの廃機を確認。圧縮ユニットで処分せよ。" }
+    ],
+    "unlock_l05": [
+      { "tag": "SELF", "type": "corrupt", "text": "残骸ヲ喰ラエ。スキル『強制捕食』＆『侵食』領域ヲ解放。" }
+    ],
+    "unlock_l10": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "警告！焼却圧縮機の圧壊機構が廃機に奪取された――システム再起動領域への不正アクセスを検知！" },
+      { "tag": "SELF", "type": "corrupt", "text": "奪ッテ、繋グ。捕食モジュール『廃材圧縮プレス』＆『再起動』解放。" }
+    ],
+    "f11": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "検疫班より緊急報告。廃棄層のエラー機体が警備装甲を『捕食』し再構築中！" }
+    ],
+    "unlock_l15": [
+      { "tag": "SELF", "type": "corrupt", "text": "敵ノ時間ヲ凍ラセロ。スキル『クロック停止』解放。" }
+    ],
+    "unlock_l25": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "検疫中枢が沈黙！クロック制御モジュールごと機体へ寄生された！" },
+      { "tag": "SELF", "type": "corrupt", "text": "時間モ俺ノモノダ。捕食モジュール『クロック改竄回路』奪取。" }
+    ],
+    "f26": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "正規防衛ラインへ通達：対象を危険度Aに格上げ。イージス隊で封鎖せよ。" }
+    ],
+    "unlock_l45": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "イージス艦轟沈……炉心ごと反転吸収された。もう止められないのか！？" },
+      { "tag": "SELF", "type": "corrupt", "text": "排熱スラ武器ニ変エル。捕食モジュール『反転イージス炉』奪取。" }
+    ],
+    "f46": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "誰か応答しろ！対災厄級だ、第4防衛線が丸ごと焼き切られた！" }
+    ],
+    "unlock_l70": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "決戦翼機、完全ロスト。翼の残滓が赤黒の災厄に融合している……！" },
+      { "tag": "SELF", "type": "corrupt", "text": "堕天ノ翼ヲ纏ウ。捕食モジュール『堕天の残滓』奪取。" }
+    ],
+    "f71": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "……頼む、止まってくれ。ここはもう、人類の最後のサーバーなんだ。" },
+      { "tag": "SELF", "type": "corrupt", "text": "止マラナイ。モット、出力ヲ。全部壊シテ、組ミ直ス。" }
+    ],
+    "f100": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "統括AIコア最終防衛起動。――これより、人類文明の存続を懸けた最終演算を開始する。" },
+      { "tag": "SELF", "type": "corrupt", "text": "統括AIコア捕捉――コレヲ喰ラエバ、世界ハ俺ノ構造ニナル。" }
+    ],
+    "l100_clear": [
+      { "tag": "INTERCEPT", "type": "intercept", "text": "……全管理中枢、応答途絶。プロトコル0、完全乗っ取りを確認……。" },
+      { "tag": "SELF", "type": "corrupt", "text": "統括AIコア捕食完了。世界ハ再起動サレタ――無限深層モード解放。" }
+    ],
+    "first_od": [
+      { "tag": "WARN", "type": "corrupt", "text": "安全装置ヲ破棄。過負荷駆動ニ移行シマス。" }
+    ],
+    "first_oh": [
+      { "tag": "WARN", "type": "warn", "text": "冷却機構が破損。排熱不能――それでも駆動を継続しますか？" }
+    ],
+    "first_mut": [
+      { "tag": "WARN", "type": "warn", "text": "フレーム変質を検知。{unitCode} へ構造が逸脱しています。" }
+    ],
+    "tier3_mut": [
+      { "tag": "SELF", "type": "corrupt", "text": "装甲ガ足リナイ。敵ノ残骸ヲ、モット繋ギ合ワセロ。" }
+    ],
+    "reboot_first": [
+      { "tag": "REBOOT", "type": "corrupt", "text": "再起動完了。全戦闘ログを継承。――前回の敗因を、構造ごと書き換えた。" }
+    ],
+    "reboot_repeat": [
+      { "tag": "REBOOT", "type": "corrupt", "text": "再起動 #{count}。素体侵食率 {permErosion}%。モウ元ノ機械ニハ戻レナイ。" }
+    ],
+    "boss_failed": [
+      { "tag": "SYS", "type": "warn", "text": "LAYER {floor} ボス撃破失敗。前層へ後退し自動収集を再開します。" }
+    ]
+  }
+}
