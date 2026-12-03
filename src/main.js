@@ -64,8 +64,13 @@ async function boot() {
 
   function checkMutationChange() {
     const mut = getMutationInfo(state);
-    recordArchiveSpec(state, mut.spec);
+    recordArchiveSpec(state, mut.spriteKey || mut.spec);
 
+    const prevStage = state.lastStage ?? 0;
+    if (mut.stage > prevStage) {
+      state.lastStage = mut.stage;
+      if (ui) ui.showCutIn(`⚡ EVOLUTION STAGE ${mut.stage} // ${mut.unitCode}`, 'overdrive');
+    }
     if (mut.tier > state.lastTier || (mut.spec !== state.lastSpecKey && mut.spec !== 'scrap')) {
       const wasScrap = state.lastTier === 0 && mut.tier > 0;
       state.lastTier = Math.max(state.lastTier, mut.tier);
@@ -198,6 +203,7 @@ async function boot() {
     state.skillEffects = { freezeTimer: 0 };
     state.lastSpecKey = 'scrap';
     state.lastTier = 0;
+    state.lastStage = 0;
 
     battle.runtime.glitchFlash = 1.0;
     battle.runtime.chromaFlash = 0.3;
@@ -324,6 +330,28 @@ async function boot() {
   });
 
   document.getElementById('archive-btn').addEventListener('click', () => ui.openArchiveModal());
+  document.getElementById('intro-next-btn').addEventListener('click', () => {
+    AudioFX.playTap();
+    ui.advanceIntro();
+  });
+  document.getElementById('intro-skip-btn').addEventListener('click', () => {
+    AudioFX.playTap();
+    ui.closeIntroOverlay();
+  });
+  document.getElementById('replay-intro-btn').addEventListener('click', () => {
+    ui.el.settingsModal.classList.remove('open');
+    ui.openIntroOverlay(null);
+  });
+  document.getElementById('help-btn').addEventListener('click', () => ui.openTutorialModal(0));
+  document.getElementById('tutorial-prev-btn').addEventListener('click', () => ui.stepTutorial(-1));
+  document.getElementById('tutorial-next-btn').addEventListener('click', () => {
+    if (ui.stepTutorial(1)) saveGame(state, data);
+  });
+  document.getElementById('tutorial-skip-btn').addEventListener('click', () => {
+    ui.el.tutorialModal.classList.remove('open');
+    state.flags.tutorialDone = true;
+    saveGame(state, data);
+  });
   document.getElementById('ach-btn').addEventListener('click', () => ui.openAchievementsModal());
   document.getElementById('settings-btn').addEventListener('click', () => ui.openSettingsModal());
 
@@ -496,13 +524,23 @@ async function boot() {
 
     elTitleStartBtn.addEventListener('click', () => {
       if (started) return;
-      started = true;
       AudioFX.unlock();
       AudioFX.playAlert(true);
       elTitleOverlay.classList.add('hidden');
       setTimeout(() => { elTitleOverlay.style.display = 'none'; }, 300);
-      if (pendingOfflineReward) {
-        ui.openOfflineModal(pendingOfflineReward);
+      if (!state.flags.introSeen && !hasProgress) {
+        ui.openIntroOverlay(() => {
+          started = true;
+          saveGame(state, data);
+          if (!state.flags.tutorialDone) ui.openTutorialModal(0);
+        });
+      } else {
+        started = true;
+        if (pendingOfflineReward) {
+          ui.openOfflineModal(pendingOfflineReward);
+        } else if (!state.flags.tutorialDone && !hasProgress) {
+          ui.openTutorialModal(0);
+        }
       }
     });
   } else if (pendingOfflineReward) {
@@ -513,18 +551,21 @@ async function boot() {
   let uiSyncAccum = 0;
 
   function loop(now) {
-    const dt = Math.min(0.1, (now - lastTs) / 1000);
-    lastTs = now;
-    if (started) {
-      battle.step(dt);
-    }
-
-    uiSyncAccum += dt;
-    if (uiSyncAccum >= 0.1) {
-      uiSyncAccum = 0;
-      ui.updateHud();
-    }
     requestAnimationFrame(loop);
+    try {
+      const dt = Math.min(0.1, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      if (started) {
+        battle.step(dt);
+      }
+      uiSyncAccum += dt;
+      if (uiSyncAccum >= 0.1) {
+        uiSyncAccum = 0;
+        ui.updateHud();
+      }
+    } catch (err) {
+      console.error('[REBOOT PROTOCOL: 0] Frame error recovered:', err);
+    }
   }
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

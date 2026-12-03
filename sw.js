@@ -1,7 +1,7 @@
 // sw.js
 // Fast-install offline-first Service Worker: precaches core shell + Area 1, caches later areas on demand.
 
-const CACHE_NAME = 'reboot-protocol-0-v3-0';
+const CACHE_NAME = 'reboot-protocol-0-v3-5';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -25,6 +25,20 @@ const PRECACHE_ASSETS = [
   './assets/title_bg.jpg',
   './assets/bg_scrap.jpg',
   './assets/unit_scrap.png',
+  './assets/unit_stage1.png',
+  './assets/unit_stage2_heavy.png',
+  './assets/unit_stage2_agile.png',
+  './assets/unit_atk.png',
+  './assets/unit_spd.png',
+  './assets/unit_crit.png',
+  './assets/unit_gain.png',
+  './assets/unit_composite.png',
+  './assets/unit_atk_spd.png',
+  './assets/unit_atk_crit.png',
+  './assets/unit_atk_gain.png',
+  './assets/unit_spd_crit.png',
+  './assets/unit_spd_gain.png',
+  './assets/unit_crit_gain.png',
   './assets/mob_scrap.png'
 ];
 

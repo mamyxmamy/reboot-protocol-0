@@ -42,6 +42,7 @@
             <button id="bgm-btn" class="icon-btn active" type="button" title="BGM ON/OFF">BGM</button>
             <button id="mute-btn" class="icon-btn active" type="button" title="効果音ON/OFF">SFX</button>
             <button id="archive-btn" class="icon-btn" type="button" title="侵食アーカイブ（機体・ボス図鑑）">図鑑</button>
+            <button id="help-btn" class="icon-btn" type="button" title="遊び方・チュートリアル">?</button>
             <button id="ach-btn" class="icon-btn" type="button" title="実績・マイルストーン">★</button>
             <button id="settings-btn" class="icon-btn" type="button" title="設定・セーブ入出力">⚙</button>
           </div>
@@ -195,6 +196,46 @@
       </div>
     </div>
 
+    <!-- PROLOGUE INTRO SCENE OVERLAY -->
+    <div id="intro-overlay" class="intro-overlay">
+      <img id="intro-bg-img" class="intro-bg-img" src="./assets/bg_seraph.jpg" alt="" />
+      <div class="intro-scrim"></div>
+      <div class="intro-scanlines"></div>
+
+      <div class="intro-top-bar">
+        <span id="intro-scene-tag">ARCHIVE // 01</span>
+        <button id="intro-skip-btn" class="icon-btn" type="button">SKIP &gt;&gt;</button>
+      </div>
+
+      <div class="intro-visual-stage">
+        <img id="intro-actor-img" class="intro-actor-img" src="./assets/boss_seraph.png" alt="" />
+      </div>
+
+      <div class="intro-dialog-box">
+        <div id="intro-caption-title" class="intro-caption-title"></div>
+        <div id="intro-caption-text" class="intro-caption-text"></div>
+        <div class="intro-controls">
+          <div id="intro-dots" class="tut-dots"></div>
+          <button id="intro-next-btn" class="intro-next-btn" type="button">次へ ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE 4-STEP TUTORIAL MODAL -->
+    <div id="tutorial-modal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span id="tutorial-step-label">GUIDE 1 / 4 — 基本操作</span>
+          <button id="tutorial-skip-btn" class="modal-close" type="button">スキップ</button>
+        </div>
+        <div id="tutorial-body" class="modal-body"></div>
+        <div class="modal-footer">
+          <button id="tutorial-prev-btn" class="secondary-btn" type="button">戻る</button>
+          <button id="tutorial-next-btn" class="primary-action-btn" type="button">次へ</button>
+        </div>
+      </div>
+    </div>
+
     <!-- LOG HISTORY MODAL -->
     <div id="log-modal" class="modal-backdrop">
       <div class="modal-box">
@@ -293,6 +334,7 @@
               <label><input id="settings-bgm-toggle" type="checkbox" checked /> BGM</label>
               <label><input id="settings-mute-toggle" type="checkbox" /> SEミュート</label>
               <label><input id="settings-haptics-toggle" type="checkbox" checked /> 振動</label>
+              <button id="replay-intro-btn" class="icon-btn" type="button">導入シーン再生</button>
               <button id="test-sfx-btn" class="icon-btn" type="button">テスト再生</button>
             </div>
             <div class="setting-row">

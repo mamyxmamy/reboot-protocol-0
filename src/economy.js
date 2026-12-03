@@ -194,7 +194,7 @@ export function getStats(state, data, mut) {
   const atkGrowth = eco.atkGrowth ?? 1.036;
   let atk = safeNum((atkBase + u.atk * atkPerLv * safePow(atkGrowth, u.atk)) * coreAtkMult * remnantMult * ach.atkMult, 4);
   if (isOD) {
-    if (mut.spec === 'atk' || mut.spec === 'composite') {
+    if (mut.spec === 'atk' || mut.spec === 'composite' || (mut.activeAxes || []).includes('atk')) {
       atk = safeNum(atk * 3.0);
     } else {
       const baseOd = 1.75;
@@ -206,7 +206,7 @@ export function getStats(state, data, mut) {
   // SPD
   let spd = 1.15 + u.spd * 0.22;
   if (isOD) {
-    if (mut.spec === 'spd' || mut.spec === 'composite') {
+    if (mut.spec === 'spd' || mut.spec === 'composite' || (mut.activeAxes || []).includes('spd')) {
       spd *= 2.8;
     } else {
       const baseOd = 1.45;
@@ -228,7 +228,7 @@ export function getStats(state, data, mut) {
   let critRate = Math.min(0.85, 0.05 + u.crit * 0.032);
   let critMult = 1.8 + u.crit * 0.16 + (anomaly?.critMultBonus ?? 0);
   if (isOD) {
-    if (mut.spec === 'crit' || mut.spec === 'composite') {
+    if (mut.spec === 'crit' || mut.spec === 'composite' || (mut.activeAxes || []).includes('crit')) {
       const overflow = Math.max(0, (0.05 + u.crit * 0.032) - 0.5);
       critRate = 1.0;
       critMult += 1.2 + overflow * 4.0;
@@ -244,7 +244,7 @@ export function getStats(state, data, mut) {
   const gainGrowth = eco.gainGrowth ?? 1.015;
   let gainMult = safeNum((1 + u.gain * gainPerLv * safePow(gainGrowth, u.gain)) * ach.dataMult, 1);
   if (isOD) {
-    if (mut.spec === 'gain' || mut.spec === 'composite') {
+    if (mut.spec === 'gain' || mut.spec === 'composite' || (mut.activeAxes || []).includes('gain')) {
       gainMult = safeNum(gainMult * 3.2);
     } else {
       const baseOd = 1.4;

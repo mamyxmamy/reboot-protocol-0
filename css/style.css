@@ -1460,3 +1460,193 @@ html, body {
   line-height: 1.35;
   color: #e6f0ff;
 }
+
+/* ===== TUTORIAL MODAL ===== */
+.tut-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tut-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  border-left: 3px solid var(--danger);
+  padding-left: 8px;
+}
+
+.tut-text {
+  font-size: 11px;
+  line-height: 1.55;
+  color: #cddbf0;
+}
+
+.tut-tip {
+  font-size: 10px;
+  color: #7ce2ff;
+  background: rgba(56, 232, 255, 0.08);
+  border: 1px solid rgba(56, 232, 255, 0.28);
+  padding: 7px 9px;
+  line-height: 1.45;
+}
+
+.tut-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.tut-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2b384e;
+}
+
+.tut-dot.active {
+  background: var(--danger);
+  box-shadow: 0 0 8px var(--danger);
+}
+
+/* ===== PROLOGUE INTRO SCENE ===== */
+.intro-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  background: #04060a;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: opacity 0.35s ease;
+}
+
+.intro-overlay.open {
+  display: flex;
+}
+
+.intro-overlay.fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-bg-img {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  filter: brightness(0.62) contrast(1.1);
+  animation: titleDrift 14s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.intro-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4,6,10,0.78) 0%, rgba(4,6,10,0.18) 42%, rgba(4,5,9,0.94) 76%, rgba(4,5,9,0.99) 100%);
+  pointer-events: none;
+}
+
+.intro-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.2) 3px);
+  pointer-events: none;
+}
+
+.intro-top-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.intro-visual-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  pointer-events: none;
+}
+
+.intro-actor-img {
+  width: 210px;
+  height: 210px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 24px rgba(255, 46, 85, 0.35));
+  transition: opacity 0.25s ease, transform 0.35s ease;
+}
+
+.intro-actor-img.hidden-actor {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+.intro-actor-img.glitch-actor {
+  animation: uiGlitch 1.2s infinite;
+  filter: drop-shadow(0 0 28px rgba(255, 46, 85, 0.78));
+}
+
+.intro-dialog-box {
+  position: relative;
+  z-index: 2;
+  margin: 0 14px 20px;
+  padding: 14px 14px 12px;
+  background: rgba(10, 14, 22, 0.92);
+  border: 1px solid rgba(56, 232, 255, 0.45);
+  border-left: 3px solid var(--danger);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro-caption-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ff6b88;
+}
+
+.intro-caption-text {
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #e4effc;
+  min-height: 76px;
+  white-space: pre-line;
+}
+
+.intro-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.intro-next-btn {
+  padding: 8px 18px;
+  border: 1px solid var(--danger);
+  background: rgba(190, 18, 56, 0.85);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+
+.intro-next-btn:active {
+  transform: scale(0.96);
+}

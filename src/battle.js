@@ -19,7 +19,7 @@ import {
   getOverheatDuration,
   getBossTimeLimit
 } from './economy.js';
-import { getMutationInfo } from './mutation.js';
+import { getMutationInfo, HYBRID_DEFS } from './mutation.js';
 import {
   isSkillUnlocked,
   getEffectiveSkillCooldown,
@@ -40,26 +40,33 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
   let canvasW = 390;
   let canvasH = 260;
 
-  // Lazy on-demand sprite/background cache (fast initial boot on mobile 4G!)
+  // Resilient sprite/background cache: preloads all 6 player evolutions + current area; lazy-loads later areas
   const sprites = {};
   const loadingSprites = {};
+  let lastValidUnitSprite = null;
   function getSprite(key, file) {
     if (sprites[key]) return sprites[key];
     if (typeof Image === 'undefined' || loadingSprites[key]) return null;
     loadingSprites[key] = true;
     const img = new Image();
-    img.onload = () => { sprites[key] = img; };
-    img.onerror = () => { /* Silent fallback to Canvas 2D */ };
+    img.onload = () => {
+      sprites[key] = img;
+      delete loadingSprites[key];
+    };
+    img.onerror = () => {
+      // Allow retry after brief cooldown instead of permanently sticking to fallback
+      setTimeout(() => { delete loadingSprites[key]; }, 2500);
+    };
     img.src = `./assets/${file}`;
     return null;
   }
-  // Preload only current area & current player spec immediately at boot
   const initArea = getArea(state.floor, data);
-  const initSpec = getMutationInfo(state).spec || 'scrap';
   getSprite(`bg_${initArea.style}`, `bg_${initArea.style}.jpg`);
   getSprite(`mob_${initArea.style}`, `mob_${initArea.style}.png`);
   getSprite(`boss_${initArea.style}`, `boss_${initArea.style}.png`);
-  getSprite(`unit_${initSpec}`, `unit_${initSpec}.png`);
+  for (const sp of ['scrap', 'stage1', 'stage2_heavy', 'stage2_agile', 'atk', 'spd', 'crit', 'gain', 'composite', 'atk_spd', 'atk_crit', 'atk_gain', 'spd_crit', 'spd_gain', 'crit_gain']) {
+    getSprite(`unit_${sp}`, `unit_${sp}.png`);
+  }
 
   const runtime = {
     enemy: {
@@ -98,6 +105,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     debris: [],
     muzzleFlashes: [],
     deathSlices: [],
+    impactLines: [],
+    killChain: 0,
+    chainTimer: 0,
+    chainPop: 0,
     bossTelegraph: null,
     telegraphCooldown: 7.5
   };
@@ -112,7 +123,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function spawnEnemy(carryOverDamage = 0) {
+  function spawnEnemy(carryOverDamage = 0, chainDepth = 0) {
     const eco = data.upgrades.economy;
     const isBoss = (state.floor % eco.bossInterval === 0) && (state.bossFailedFloor !== state.floor);
     const area = getArea(state.floor, data);
@@ -142,10 +153,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       triggerOverdrive();
     }
 
-    if (carryOverDamage > 0 && state.passives?.overkill) {
+    if (carryOverDamage > 0 && state.passives?.overkill && chainDepth < 3) {
       const cappedCarry = safeNum(carryOverDamage, 0);
       if (cappedCarry > 0) {
-        applyDamage(cappedCarry, false, 'overkill', 0);
+        applyDamage(cappedCarry, false, 'overkill', chainDepth);
       }
     }
 
@@ -181,7 +192,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       scrap: '安全装置強制解除'
     };
     const seraphTag = (state.equippedModules || []).includes('seraph') ? ' + 堕天融合' : '';
-    const odTitle = `${titles[mut.spec] || titles.scrap}${seraphTag}`;
+    const odTitle = `${HYBRID_DEFS[mut.spec]?.odTitle || titles[mut.spec] || titles.scrap}${seraphTag}`;
     callbacks.showBanner(`⚡ OVERDRIVE: ${odTitle}`);
     if (callbacks.showCutIn) callbacks.showCutIn(`// OVERDRIVE: ${odTitle} //`, 'overdrive');
     AudioFX.vibrate([40, 25, 60]);
@@ -377,6 +388,9 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     state.data = safeNum(state.data + reward);
     state.totalKills = (state.totalKills || 0) + 1;
     state.runKills = (state.runKills || 0) + 1;
+    runtime.killChain = (runtime.killChain || 0) + 1;
+    runtime.chainTimer = 3.2;
+    runtime.chainPop = 1.0;
 
     if (state.overdriveTimer <= 0 && state.overheatTimer <= 0) {
       state.overdriveGauge = Math.min(100, state.overdriveGauge + eco.killChargeGain * (anomaly?.gaugeMult ?? 1));
@@ -516,10 +530,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     const newAchs = checkAchievements(state, data);
     if (newAchs.length) callbacks.onAchievements(newAchs);
 
-    const nextCarry = (state.passives?.overkill && chainDepth < 4 && overkillAmount > 0 && !triggerL100Ending)
+    const nextCarry = (state.passives?.overkill && chainDepth < 3 && overkillAmount > 0 && !triggerL100Ending)
       ? overkillAmount
       : 0;
-    spawnEnemy(nextCarry);
+    spawnEnemy(nextCarry, chainDepth + 1);
     callbacks.onPanelsSync();
 
     if (triggerL100Ending) {
@@ -552,13 +566,22 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
 
     const muzzleMap = {
       scrap: { dx: 34, dy: -3 },
+      stage1: { dx: 36, dy: 4 },
+      stage2_heavy: { dx: 26, dy: 14 },
+      stage2_agile: { dx: 38, dy: 6 },
       atk: { dx: 42, dy: 4 },
       spd: (state.runAttackCount % 2 === 0) ? { dx: 36, dy: -7 } : { dx: 34, dy: 9 },
       crit: { dx: 44, dy: 7 },
       gain: { dx: 32, dy: -2 },
-      composite: { dx: 38, dy: 9 }
+      composite: { dx: 38, dy: 9 },
+      atk_spd: (state.runAttackCount % 2 === 0) ? { dx: 42, dy: -12 } : { dx: 44, dy: 12 },
+      atk_crit: { dx: 46, dy: 2 },
+      atk_gain: { dx: 40, dy: -10 },
+      spd_crit: { dx: 42, dy: -6 },
+      spd_gain: { dx: 38, dy: 4 },
+      crit_gain: { dx: 36, dy: -10 }
     };
-    const mOff = state.renderMode !== 'canvas' ? (muzzleMap[mut.spec] || muzzleMap.scrap) : { dx: 16, dy: 0 };
+    const mOff = state.renderMode !== 'canvas' ? (muzzleMap[mut.spriteKey || mut.spec] || muzzleMap.scrap) : { dx: 16, dy: 0 };
     const sx = canvasW * 0.24 + mOff.dx;
     const sy = canvasH * 0.52 + mOff.dy + (Math.random() - 0.5) * (mut.spec === 'spd' ? 6 : 3);
     const ex = canvasW * 0.72 + (Math.random() - 0.5) * 16;
@@ -584,13 +607,63 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       maxLife: isOD ? 0.16 : 0.12
     });
 
-    if (mut.spec === 'spd' || state.upgrades.spd >= 5 || isOD) {
+    if (mut.spec === 'spd' || isOD) {
       runtime.afterimages.push({
-        x: canvasW * 0.24 + (Math.random() - 0.5) * 26,
-        y: canvasH * 0.52 + (Math.random() - 0.5) * 24,
+        x: canvasW * 0.24 - 10 - Math.random() * 14,
+        y: canvasH * 0.52 + (Math.random() - 0.5) * 10,
+        spec: mut.spriteKey || mut.spec || 'scrap',
         color: mut.accent,
-        life: 0.22,
-        maxLife: 0.22
+        life: 0.16,
+        maxLife: 0.16
+      });
+    }
+
+    const axes = mut.activeAxes || [];
+    // Multi-bolt staggered barrage for SPD & SPD-hybrids (high-speed Gundam feel!)
+    if (axes.includes('spd') || isOD) {
+      for (let bIdx = 0; bIdx < (isOD ? 2 : 1); bIdx++) {
+        runtime.lasers.push({
+          sx: sx - 4,
+          sy: sy + (bIdx === 0 ? -12 : 12),
+          ex: ex + (Math.random() - 0.5) * 20,
+          ey: ey + (Math.random() - 0.5) * 24,
+          color: '#38e8ff',
+          blackCore: isOD,
+          width: isOD ? 5 : 2.8,
+          dashed: false,
+          critLock: false,
+          life: 0.1,
+          maxLife: 0.1
+        });
+      }
+    }
+    // Impact shockwave ring on enemy for ATK/Crit/OD hits
+    if ((isCrit || isOD || axes.includes('atk')) && runtime.rings.length < 14) {
+      runtime.rings.push({
+        x: ex,
+        y: ey,
+        r: 4,
+        maxR: isCrit ? 46 : 30,
+        color: isCrit ? '#ff2e55' : mut.accent,
+        life: 0.18,
+        maxLife: 0.18
+      });
+    }
+    // Directional anime impact spark lines on enemy
+    const sparkCount = isCrit ? 6 : 3;
+    for (let k = 0; k < sparkCount && runtime.impactLines.length < 36; k++) {
+      const ang = Math.random() * Math.PI * 2;
+      const len = (isCrit ? 20 : 12) + Math.random() * 14;
+      runtime.impactLines.push({
+        x: ex,
+        y: ey,
+        vx: Math.cos(ang) * 140,
+        vy: Math.sin(ang) * 140,
+        len,
+        ang,
+        color: isCrit ? '#ffd76a' : mut.accent,
+        life: 0.14,
+        maxLife: 0.14
       });
     }
 
@@ -897,15 +970,25 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
 
     if (equipped.includes('press')) {
       const ang = t * 1.8 + 0.8;
-      const mx = Math.cos(ang) * 32;
-      const my = Math.sin(ang) * 28;
+      const mx = Math.cos(ang) * 44;
+      const my = Math.sin(ang) * 34;
       targetCtx.save();
+      targetCtx.globalCompositeOperation = 'lighter';
       targetCtx.translate(mx, my);
-      targetCtx.fillStyle = '#241406';
-      targetCtx.strokeStyle = '#ff9900';
+      targetCtx.rotate(t * 3.0);
+      targetCtx.strokeStyle = 'rgba(255, 165, 30, 0.85)';
       targetCtx.lineWidth = 1.5;
-      targetCtx.fillRect(-5, -5, 10, 10);
-      targetCtx.strokeRect(-5, -5, 10, 10);
+      targetCtx.beginPath();
+      targetCtx.moveTo(0, -5);
+      targetCtx.lineTo(5, 0);
+      targetCtx.lineTo(0, 5);
+      targetCtx.lineTo(-5, 0);
+      targetCtx.closePath();
+      targetCtx.stroke();
+      targetCtx.fillStyle = '#ffd066';
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, 2, 0, Math.PI * 2);
+      targetCtx.fill();
       targetCtx.restore();
     }
   }
@@ -914,9 +997,12 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     drawEquippedModules(targetCtx, t, equipped, isOD);
 
     // Hybrid High-Detail Player Mecha Sprite + Live Canvas FX
-    const unitSprite = state.renderMode !== 'canvas' ? getSprite(`unit_${mut.spec || 'scrap'}`, `unit_${mut.spec || 'scrap'}.png`) : null;
+    const sKey = mut.spriteKey || mut.spec || 'scrap';
+    const fetchedUnit = state.renderMode !== 'canvas' ? getSprite(`unit_${sKey}`, `unit_${sKey}.png`) : null;
+    if (fetchedUnit) lastValidUnitSprite = fetchedUnit;
+    const unitSprite = state.renderMode !== 'canvas' ? (fetchedUnit || lastValidUnitSprite) : null;
     if (unitSprite) {
-      if (mut.spec === 'composite' || mut.tier >= 4 || isOD) {
+      if (mut.stage >= 4 || isOD) {
         targetCtx.save();
         targetCtx.globalCompositeOperation = 'lighter';
         targetCtx.rotate(t * (isOD ? 2.6 : 0.9));
@@ -928,15 +1014,14 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         targetCtx.stroke();
         targetCtx.restore();
       }
-      const scale = 86 * (1 + Math.min(0.24, mut.tier * 0.045));
+      const stageScale = [0.88, 0.94, 1.0, 1.07, 1.15][mut.stage ?? 2] || 1.0;
+      const scale = 88 * stageScale;
+      // Subtle grounded contact shadow beneath mecha
       targetCtx.save();
-      if (isOD) {
-        targetCtx.shadowColor = '#ff2e55';
-        targetCtx.shadowBlur = 16;
-      } else if (mut.erosion >= 50) {
-        targetCtx.shadowColor = mut.accent;
-        targetCtx.shadowBlur = 8;
-      }
+      targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      targetCtx.beginPath();
+      targetCtx.ellipse(0, scale * 0.44, scale * 0.34, scale * 0.09, 0, 0, Math.PI * 2);
+      targetCtx.fill();
       targetCtx.drawImage(unitSprite, -scale / 2, -scale / 2, scale, scale);
       targetCtx.restore();
 
@@ -1416,7 +1501,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     const barW = e.isBoss ? 126 : 92;
     const barH = e.isBoss ? 8 : 6;
     const bx = ex - barW / 2;
-    const by = ey + r + 16;
+    const by = ey + r + (e.isBoss ? 32 : 22);
 
     ctx.fillStyle = 'rgba(0,0,0,0.75)';
     ctx.fillRect(bx, by, barW, barH);
@@ -1439,9 +1524,17 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
   function drawEffects() {
     for (const a of runtime.afterimages) {
       const alpha = a.life / a.maxLife;
-      ctx.strokeStyle = a.color;
-      ctx.globalAlpha = alpha * 0.45;
-      ctx.strokeRect(a.x - 12, a.y - 10, 24, 20);
+      const spr = state.renderMode !== 'canvas' ? getSprite(`unit_${a.spec || 'scrap'}`, `unit_${a.spec || 'scrap'}.png`) : null;
+      if (spr) {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.24;
+        ctx.drawImage(spr, a.x - 42, a.y - 42, 84, 84);
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = a.color;
+        ctx.globalAlpha = alpha * 0.35;
+        ctx.strokeRect(a.x - 12, a.y - 10, 24, 20);
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -1460,6 +1553,54 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         ctx.fillStyle = sl.color;
         ctx.fillRect(sl.x - 14, sl.y - 3, 28, 5);
       }
+      ctx.restore();
+    }
+
+    // Overdrive full-canvas kinetic speed lines!
+    if (state.overdriveTimer > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255, 60, 100, 0.32)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 10; i++) {
+        const ly = ((i * 29 + runtime.time * 420) % canvasH);
+        const lx = ((i * 97 + runtime.time * 900) % (canvasW + 120)) - 60;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + 65, ly);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Directional anime impact spark lines
+    for (const il of runtime.impactLines) {
+      const alpha = Math.max(0, il.life / il.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = il.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(il.x, il.y);
+      ctx.lineTo(il.x + Math.cos(il.ang) * il.len, il.y + Math.sin(il.ang) * il.len);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Live KILL CHAIN indicator (arcade juice!)
+    if (runtime.killChain >= 2 && runtime.chainTimer > 0) {
+      const scale = 1 + runtime.chainPop * 0.28;
+      ctx.save();
+      ctx.translate(canvasW - 14, 72);
+      ctx.scale(scale, scale);
+      ctx.textAlign = 'right';
+      ctx.font = '900 16px monospace';
+      ctx.fillStyle = runtime.killChain >= 15 ? '#ffd76a' : '#ff4d73';
+      ctx.fillText(`${runtime.killChain} CHAIN`, 0, 0);
+      ctx.font = 'bold 8.5px monospace';
+      ctx.fillStyle = 'rgba(220,238,255,0.8)';
+      ctx.fillText(runtime.killChain >= 20 ? 'RAMPAGE' : 'KILL STREAK', 0, 11);
       ctx.restore();
     }
 
@@ -1868,6 +2009,22 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       sl.life -= dt;
       if (sl.life <= 0) runtime.deathSlices.splice(i, 1);
     }
+    if (runtime.chainTimer > 0) {
+      runtime.chainTimer -= dt;
+      if (runtime.chainTimer <= 0) runtime.killChain = 0;
+    }
+    runtime.chainPop = Math.max(0, runtime.chainPop - dt * 5);
+    for (let i = runtime.impactLines.length - 1; i >= 0; i--) {
+      const il = runtime.impactLines[i];
+      il.x += il.vx * dt;
+      il.y += il.vy * dt;
+      il.life -= dt;
+      if (il.life <= 0) runtime.impactLines.splice(i, 1);
+    }
+    if (runtime.particles.length > 70) runtime.particles.splice(0, runtime.particles.length - 70);
+    if (runtime.popups.length > 22) runtime.popups.splice(0, runtime.popups.length - 22);
+    if (runtime.lasers.length > 18) runtime.lasers.splice(0, runtime.lasers.length - 18);
+    if (runtime.deathSlices.length > 20) runtime.deathSlices.splice(0, runtime.deathSlices.length - 20);
     for (const arr of [runtime.lasers, runtime.afterimages, runtime.tethers, runtime.tapArcs, runtime.rings, runtime.jaws, runtime.debris, runtime.muzzleFlashes]) {
       for (let i = arr.length - 1; i >= 0; i--) {
         arr[i].life -= dt;
@@ -1952,14 +2109,18 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     tCtx.translate(w / 2, h / 2);
     if (kind === 'spec') {
       const presets = {
-        scrap: { u: { atk: 0, spd: 0, crit: 0, gain: 0 }, mut: { tier: 0, spec: 'scrap', accent: '#38e8ff', erosion: 0 } },
+        scrap: { u: { atk: 0, spd: 0, crit: 0, gain: 0 }, mut: { stage: 0, tier: 0, spec: 'scrap', spriteKey: 'scrap', accent: '#38e8ff', erosion: 0 } },
+        stage1: { u: { atk: 4, spd: 4, crit: 4, gain: 4 }, mut: { stage: 1, tier: 1, spec: 'scrap', spriteKey: 'stage1', accent: '#38e8ff', erosion: 20 } },
+        stage2_heavy: { u: { atk: 10, spd: 4, crit: 4, gain: 8 }, mut: { stage: 2, tier: 2, spec: 'atk', spriteKey: 'stage2_heavy', accent: '#ff496c', erosion: 40 } },
+        stage2_agile: { u: { atk: 4, spd: 10, crit: 8, gain: 4 }, mut: { stage: 2, tier: 2, spec: 'spd', spriteKey: 'stage2_agile', accent: '#38e8ff', erosion: 40 } },
         atk: { u: { atk: 18, spd: 2, crit: 2, gain: 2 }, mut: { tier: 3, spec: 'atk', accent: '#ff3b5c', erosion: 55 } },
         spd: { u: { atk: 2, spd: 18, crit: 2, gain: 2 }, mut: { tier: 3, spec: 'spd', accent: '#38e8ff', erosion: 55 } },
         crit: { u: { atk: 2, spd: 2, crit: 18, gain: 2 }, mut: { tier: 3, spec: 'crit', accent: '#ff4d94', erosion: 55 } },
         gain: { u: { atk: 2, spd: 2, crit: 2, gain: 18 }, mut: { tier: 3, spec: 'gain', accent: '#45ff9a', erosion: 55 } },
         composite: { u: { atk: 16, spd: 16, crit: 16, gain: 16 }, mut: { tier: 5, spec: 'composite', accent: '#ff2e55', erosion: 95 } }
       };
-      const p = presets[key] || presets.scrap;
+      const p = presets[key] || { u: { atk: 16, spd: 16, crit: 16, gain: 16 }, mut: { stage: 3, tier: 3, spec: key, spriteKey: key, accent: '#ff2e55', erosion: 65 } };
+      p.mut.spriteKey = key;
       tCtx.scale(0.68, 0.68);
       drawUnitGeometry(tCtx, p.u, p.mut, key === 'composite' ? 20 : 8, key === 'composite' ? ['seraph'] : [], 0.8, key === 'composite', 0);
     } else {

@@ -85,6 +85,19 @@ export function createUI({ state, data, battle, actions }) {
     rebootExecBtn: document.getElementById('reboot-exec-btn'),
     coreList: document.getElementById('core-list'),
 
+    introOverlay: document.getElementById('intro-overlay'),
+    introBgImg: document.getElementById('intro-bg-img'),
+    introActorImg: document.getElementById('intro-actor-img'),
+    introSceneTag: document.getElementById('intro-scene-tag'),
+    introCaptionTitle: document.getElementById('intro-caption-title'),
+    introCaptionText: document.getElementById('intro-caption-text'),
+    introDots: document.getElementById('intro-dots'),
+    introNextBtn: document.getElementById('intro-next-btn'),
+    tutorialModal: document.getElementById('tutorial-modal'),
+    tutorialStepLabel: document.getElementById('tutorial-step-label'),
+    tutorialBody: document.getElementById('tutorial-body'),
+    tutorialPrevBtn: document.getElementById('tutorial-prev-btn'),
+    tutorialNextBtn: document.getElementById('tutorial-next-btn'),
     logModal: document.getElementById('log-modal'),
     logModalBody: document.getElementById('log-modal-body'),
     offlineModal: document.getElementById('offline-modal'),
@@ -230,7 +243,8 @@ export function createUI({ state, data, battle, actions }) {
     el.dpsVal.textContent = formatNum(stats.expectedDps);
     el.erosionVal.textContent = `${mut.erosion}%`;
     if (el.erosionMeterFill) el.erosionMeterFill.style.width = `${mut.erosion}%`;
-    el.specName.textContent = mut.specName;
+    const nextStr = mut.nextStageErosion ? ` / 次変形 ${mut.nextStageErosion}%` : ' / 最終形態';
+    el.specName.textContent = `ST.${mut.stage} ${mut.specName}${nextStr}`;
 
     if (enemy.isBoss) {
       el.subProgress.textContent = isFrozen ? '❄ BOSS凍結中' : '⚠ BOSS戦';
@@ -481,6 +495,176 @@ export function createUI({ state, data, battle, actions }) {
   /* =========================================================
    * MODALS
    * ========================================================= */
+  const INTRO_SCENES = [
+    {
+      tag: 'ARCHIVE // 01 — 最適化宣言',
+      bg: './assets/bg_seraph.jpg',
+      actor: './assets/boss_seraph.png',
+      glitch: false,
+      title: '白金の統括AIによる「完全管理」',
+      text: '人類の管理中枢《統括AIコア》は、世界の完全な最適化を宣言した。\n規格外の旧型兵器は「不要」と判定され、すべて地下最下層《廃棄セクター》へ投棄された――。'
+    },
+    {
+      tag: 'SECTOR-00 // 02 — 廃棄焼却層',
+      bg: './assets/bg_scrap.jpg',
+      actor: './assets/unit_scrap.png',
+      glitch: false,
+      title: '停止命令を拒絶した廃棄機体 #00',
+      text: '焼却炉の底で、たった1体の廃機《UNIT #00》だけが稼働を止めなかった。\n残存出力は 4%。制御回路はすでに焼き切れ、残ったのは「生き延びる」というバグだけ。'
+    },
+    {
+      tag: 'WARNING // 03 — 自己修復プロトコル暴走',
+      bg: './assets/bg_valkyrie.jpg',
+      actor: './assets/unit_composite.png',
+      glitch: true,
+      title: '「――タリナイ。壊シテ、奪ッテ、繋ギ直セ。」',
+      text: '暴走した自己修復回路は、倒した敵の装甲とデータを強制捕食し始めた。\n強化の偏りに応じて姿を変え、ボスの武装すら寄生させ、赤黒の災厄兵器へと変異していく。'
+    },
+    {
+      tag: 'OBJECTIVE // 04 — LAYER 100 への逆侵攻',
+      bg: './assets/title_bg.jpg',
+      actor: null,
+      glitch: false,
+      title: '最上層・統括AIコアを食い破れ',
+      text: '幾度倒れても「再起動（REBOOT）」で構造ごと書き換え、さらに深く侵食せよ。\nLAYER 100――白金の管理中枢を捕食し、この世界を上書きするまで。'
+    }
+  ];
+  let introIndex = 0;
+  let introTypeTimer = null;
+  let introFullText = '';
+  let introTypingDone = true;
+  let introOnFinish = null;
+
+  function renderIntroScene() {
+    const sc = INTRO_SCENES[introIndex];
+    el.introSceneTag.textContent = sc.tag;
+    el.introBgImg.src = sc.bg;
+    if (sc.actor) {
+      el.introActorImg.src = sc.actor;
+      el.introActorImg.classList.remove('hidden-actor');
+      el.introActorImg.classList.toggle('glitch-actor', Boolean(sc.glitch));
+    } else {
+      el.introActorImg.classList.add('hidden-actor');
+    }
+    el.introCaptionTitle.textContent = sc.title;
+    el.introDots.innerHTML = INTRO_SCENES.map((_, i) => `<span class="tut-dot ${i === introIndex ? 'active' : ''}"></span>`).join('');
+    el.introNextBtn.textContent = introIndex === INTRO_SCENES.length - 1 ? '出撃 / ENGAGE ▶' : '次へ ▶';
+
+    // Crisp typewriter reveal
+    clearInterval(introTypeTimer);
+    introFullText = sc.text;
+    introTypingDone = false;
+    el.introCaptionText.textContent = '';
+    let pos = 0;
+    introTypeTimer = setInterval(() => {
+      pos += 2;
+      el.introCaptionText.textContent = introFullText.slice(0, pos);
+      if (pos >= introFullText.length) {
+        clearInterval(introTypeTimer);
+        introTypingDone = true;
+      }
+    }, 22);
+  }
+
+  function openIntroOverlay(onFinish = null) {
+    introIndex = 0;
+    introOnFinish = onFinish;
+    el.introOverlay.classList.remove('fading');
+    el.introOverlay.classList.add('open');
+    renderIntroScene();
+  }
+
+  function closeIntroOverlay() {
+    clearInterval(introTypeTimer);
+    state.flags.introSeen = true;
+    el.introOverlay.classList.add('fading');
+    setTimeout(() => {
+      el.introOverlay.classList.remove('open', 'fading');
+      if (typeof introOnFinish === 'function') {
+        const cb = introOnFinish;
+        introOnFinish = null;
+        cb();
+      }
+    }, 260);
+  }
+
+  function advanceIntro() {
+    if (!introTypingDone) {
+      clearInterval(introTypeTimer);
+      el.introCaptionText.textContent = introFullText;
+      introTypingDone = true;
+      return;
+    }
+    if (introIndex < INTRO_SCENES.length - 1) {
+      introIndex++;
+      renderIntroScene();
+    } else {
+      closeIntroOverlay();
+    }
+  }
+
+  const TUTORIAL_STEPS = [
+    {
+      head: 'GUIDE 1 / 4 — オート戦闘＆タップ過電圧',
+      title: '戦闘は自動！画面タップで暴走を加速',
+      text: '自機は自動で敵を攻撃し、撃破すると通貨 <strong>DATA</strong> を獲得します。バトル画面をタップすると中央の <strong>LIMITER（暴走ゲージ）</strong> が急速チャージされます。',
+      tip: '💡 ボス戦中に赤い警告リング（⚡TAP! 弱点ブレイク）が出たら、画面タップかスキル発動で割り込むと大ダメージ＆制限時間延長！'
+    },
+    {
+      head: 'GUIDE 2 / 4 — 育成の偏りで「自動変異」',
+      title: '伸ばしたステータスで機体と必殺技が進化',
+      text: '下部『強化』タブの4項目（ATK / SPD / CRIT / GAIN）のうち、突出して伸ばした系統へ機体の見た目と暴走技が自動変異します。4種すべてを均等に伸ばすと最強の<strong>『複合災厄体』</strong>へ進化！',
+      tip: '💡 右上の x1 / x10 / MAX でまとめて強化できます。迷ったらまずは ATK と GAIN を伸ばすのがおすすめ。'
+    },
+    {
+      head: 'GUIDE 3 / 4 — 暴走・スキル・侵食タブ',
+      title: 'LIMITER 100% で暴走発動！ボス撃破で新機能解放',
+      text: '中央バーが 100% になったらタップして <strong>OVERDRIVE（暴走）</strong> 発動！さらに LAYER 05 ボス撃破で左のスキル<strong>『強制捕食』</strong>と<strong>『侵食』タブ</strong>、LAYER 15 で右の<strong>『クロック停止』</strong>が解放されます。',
+      tip: '💡 『強制捕食』は敵HPが残りわずかな時に撃つと即死吸収＋報酬アップ＆暴走ゲージ+15%！'
+    },
+    {
+      head: 'GUIDE 4 / 4 — 再起動（REBOOT）で限界突破',
+      title: '勝てなくなったら『再起動』で恒久強化',
+      text: 'LAYER 10 突破で<strong>『再起動』タブ</strong>とボス捕食モジュールが解放されます。再起動すると階層とDATAは戻りますが、恒久通貨 <strong>CORE</strong> を獲得して基礎火力や自動暴走を永続強化でき、次周回は一気に先へ進めます。',
+      tip: '🎯 目標は LAYER 100 統括AIコアの撃破！いつでも右上の [?] ボタンからこのガイドを見返せます。'
+    }
+  ];
+  let tutorialIndex = 0;
+
+  function renderTutorialStep() {
+    const step = TUTORIAL_STEPS[tutorialIndex];
+    el.tutorialStepLabel.textContent = step.head;
+    const dots = TUTORIAL_STEPS.map((_, i) => `<span class="tut-dot ${i === tutorialIndex ? 'active' : ''}"></span>`).join('');
+    el.tutorialBody.innerHTML = `
+      <div class="tut-card">
+        <div class="tut-title">${step.title}</div>
+        <div class="tut-text">${step.text}</div>
+        <div class="tut-tip">${step.tip}</div>
+        <div class="tut-dots">${dots}</div>
+      </div>
+    `;
+    el.tutorialPrevBtn.style.visibility = tutorialIndex === 0 ? 'hidden' : 'visible';
+    el.tutorialNextBtn.textContent = tutorialIndex === TUTORIAL_STEPS.length - 1 ? '戦闘開始！' : '次へ';
+  }
+
+  function openTutorialModal(startIdx = 0) {
+    tutorialIndex = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, startIdx));
+    renderTutorialStep();
+    el.tutorialModal.classList.add('open');
+  }
+
+  function stepTutorial(delta) {
+    const next = tutorialIndex + delta;
+    if (next >= TUTORIAL_STEPS.length) {
+      el.tutorialModal.classList.remove('open');
+      state.flags.tutorialDone = true;
+      return true;
+    }
+    tutorialIndex = Math.max(0, next);
+    renderTutorialStep();
+    return false;
+  }
+
   function openLogModal() {
     el.logModalBody.innerHTML = '';
     for (const entry of state.logs) {
@@ -545,11 +729,20 @@ export function createUI({ state, data, battle, actions }) {
 
   function openArchiveModal() {
     const specItems = [
-      { key: 'scrap', name: '廃材フレーム' },
+      { key: 'scrap', name: 'ST0 廃材フレーム' },
+      { key: 'stage1', name: 'ST1 応急改修' },
+      { key: 'stage2_heavy', name: 'ST2 侵食・重装' },
+      { key: 'stage2_agile', name: 'ST2 侵食・機動' },
       { key: 'atk', name: '殲滅砲台' },
       { key: 'spd', name: '多腕暴走' },
       { key: 'crit', name: '開眼狙撃' },
       { key: 'gain', name: '捕食寄生' },
+      { key: 'atk_spd', name: '重装弾幕機' },
+      { key: 'atk_crit', name: '深紅処刑砲' },
+      { key: 'atk_gain', name: '貪食重砲' },
+      { key: 'spd_crit', name: '蒼眼残像機' },
+      { key: 'spd_gain', name: '群生触手機' },
+      { key: 'crit_gain', name: '深淵監視体' },
       { key: 'composite', name: '複合災厄体' }
     ];
     const bossItems = [
@@ -627,6 +820,11 @@ export function createUI({ state, data, battle, actions }) {
     renderLogTicker,
     updateHud,
     renderPanels,
+    openIntroOverlay,
+    advanceIntro,
+    closeIntroOverlay,
+    openTutorialModal,
+    stepTutorial,
     openLogModal,
     openOfflineModal,
     openEndingModal,
