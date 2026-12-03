@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>REBOOT PROTOCOL: 0 — 再起動プロトコル：0</title>
-  <meta name="description" content="廃棄機体が異形の災厄兵器へと自動変異し、暴走と再起動を繰り返して管理中枢（LAYER 100）を食い破るスマホ縦画面インクリメンタルRPG。" />
-  <meta property="og:title" content="REBOOT PROTOCOL: 0 — 再起動プロトコル：0" />
-  <meta property="og:description" content="廃棄機体を暴走・変異させ、白金の管理中枢 LAYER 100 を食い破れ。ビルド不要・スマホ片手対応インクリメンタルRPG。" />
+  <title>再起動プロトコル：0 // REBOOT PROTOCOL: 0</title>
+  <meta name="description" content="廃棄された自動兵器が敵を捕食し、自己変異と再起動を繰り返して統括AIへ到達するダークSFインクリメンタルRPG。" />
+  <meta name="theme-color" content="#05070c" />
+  <meta property="og:title" content="再起動プロトコル：0 // REBOOT PROTOCOL: 0" />
+  <meta property="og:description" content="敵を捕食し、姿を変え、統括AIへ至れ。ゼロビルド・ダークSF放置RPG。" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="./assets/ogp.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#07090d" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="twitter:title" content="再起動プロトコル：0 // REBOOT PROTOCOL: 0" />
+  <meta name="twitter:description" content="廃棄兵器が自己変異と再起動を繰り返すダークSFインクリメンタルRPG。" />
+  <meta name="twitter:image" content="./assets/ogp.jpg" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
@@ -20,197 +21,46 @@
 </head>
 <body>
   <div id="app" data-erosion-stage="0">
-    <!-- TOP BATTLE SECTION (42%) -->
-    <section id="battle-section">
-      <canvas id="battle-canvas"></canvas>
-
-      <div id="hud-top">
-        <div class="hud-left">
-          <div class="layer-row">
-            <span id="layer-badge">LAYER 01</span>
-            <span id="area-name">廃棄セクター</span>
-          </div>
-          <div id="unit-code">MK-00 廃材フレーム</div>
-          <div id="anomaly-pill" class="anomaly-pill" style="display:none;"></div>
-        </div>
-        <div class="hud-right">
-          <div class="currency-row">
-            <span class="cur-data">DATA: <span id="data-val">0</span></span>
-            <span class="cur-core">CORE: <span id="core-val">0</span></span>
-          </div>
-          <div class="util-btns">
-            <button id="bgm-btn" class="icon-btn active" type="button" title="BGM ON/OFF">BGM</button>
-            <button id="mute-btn" class="icon-btn active" type="button" title="効果音ON/OFF">SFX</button>
-            <button id="archive-btn" class="icon-btn" type="button" title="侵食アーカイブ（機体・ボス図鑑）">図鑑</button>
-            <button id="help-btn" class="icon-btn" type="button" title="遊び方・チュートリアル">?</button>
-            <button id="ach-btn" class="icon-btn" type="button" title="実績・マイルストーン">★</button>
-            <button id="settings-btn" class="icon-btn" type="button" title="設定・セーブ入出力">⚙</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="boss-bar-wrap">
-        <div id="boss-timer">BOSS 30.0s</div>
-        <div id="boss-retry-group" style="display:none;margin-left:auto;gap:4px;pointer-events:auto;">
-          <button id="auto-retry-btn" class="icon-btn" type="button">自動再戦 OFF</button>
-          <button id="boss-retry-btn" type="button">BOSS再挑戦</button>
-        </div>
-      </div>
-
-      <div id="mutation-banner">⚠ FRAME MUTATION DETECTED</div>
-      <div id="cutin-band" class="cutin-band"><span id="cutin-text"></span></div>
-      <div id="intercept-toast" class="intercept-toast">
-        <div id="intercept-toast-tag" class="intercept-toast-tag">INTERCEPT</div>
-        <div id="intercept-toast-msg" class="intercept-toast-msg"></div>
-      </div>
-
-      <div id="log-ticker" title="タップで傍受ログ履歴を表示">
-        <span id="log-ticker-text">[L01][SYS] 廃棄機体 #00 起動。残存出力 4%。</span>
-        <span id="log-ticker-more">LOG</span>
-      </div>
-    </section>
-
-    <!-- BOUNDARY BAR (1 ROW): [捕食] + [LIMITER/暴走] + [凍結] -->
-    <section id="boundary-bar">
-      <button id="skill-devour-btn" class="skill-btn locked" type="button" title="強制捕食 (DEVOUR)">
-        <span class="skill-main">LOCK</span>
-        <span class="skill-sub">L05</span>
-      </button>
-
-      <button id="overdrive-btn" type="button">
-        <div id="overdrive-fill"></div>
-        <span id="overdrive-label">LIMITER 0% — タップ過電圧</span>
-      </button>
-
-      <button id="skill-freeze-btn" class="skill-btn locked" type="button" title="クロック停止 (FREEZE)">
-        <span class="skill-main">LOCK</span>
-        <span class="skill-sub">L15</span>
-      </button>
-    </section>
-
-    <!-- BOTTOM CONTROL SECTION (58% / 3 TABS) -->
-    <section id="control-section">
-      <div id="tab-bar">
-        <button class="tab-btn active" data-tab="upgrade" type="button">強化</button>
-        <button class="tab-btn tab-locked" data-tab="erosion" type="button">侵食<span id="erosion-badge" class="tab-badge" style="display:none;">!</span></button>
-        <button class="tab-btn tab-locked" data-tab="reboot" type="button">再起動<span id="reboot-badge" class="tab-badge" style="display:none;">!</span></button>
-      </div>
-
-      <!-- TAB 1: UPGRADE -->
-      <div id="tab-upgrade" class="tab-panel active">
-        <div class="subbar">
-          <span>DPS: <strong id="dps-val" style="color:#e4edf8">0</strong> / 侵食: <strong id="erosion-val" style="color:#ff6b88">0%</strong></span>
-          <div class="mult-group">
-            <button class="mult-btn active" data-mult="1" type="button">x1</button>
-            <button class="mult-btn" data-mult="10" type="button">x10</button>
-            <button class="mult-btn" data-mult="max" type="button">MAX</button>
-          </div>
-        </div>
-
-        <div class="spec-strip">
-          <div class="spec-strip-row">
-            <span>変異傾向: <span id="spec-name" class="spec-tag">未変異（廃機）</span></span>
-            <span id="sub-progress" style="color:#9cb2ce">敵 0 / 3</span>
-          </div>
-          <div class="erosion-meter"><div id="erosion-meter-fill" class="erosion-meter-fill"></div></div>
-        </div>
-
-        <div id="upgrade-list" class="card-stack"></div>
-      </div>
-
-      <!-- TAB 2: EROSION (BOSS MODULES + MUTATION PASSIVES) -->
-      <div id="tab-erosion" class="tab-panel">
-        <div id="erosion-lock-notice" class="lock-notice">
-          <strong>侵食領域：ロック中</strong><br />
-          LAYER 05 ボス撃破で『強制捕食』＆『侵食』タブが解放されます。
-        </div>
-
-        <div id="erosion-content" style="display:none;flex-direction:column;gap:8px;">
-          <div id="auto-skill-bar" class="auto-skill-bar"></div>
-
-          <div class="section-label">
-            <span>捕食モジュール（永続奪取・付け替え）</span>
-            <span id="module-slots-label">装備枠 0 / 2</span>
-          </div>
-          <div id="preset-bar" class="preset-bar">
-            <button class="preset-btn" data-preset="p1" data-act="load" type="button">P1 読込</button>
-            <button class="preset-btn sub" data-preset="p1" data-act="save" type="button">保存</button>
-            <button class="preset-btn" data-preset="p2" data-act="load" type="button">P2 読込</button>
-            <button class="preset-btn sub" data-preset="p2" data-act="save" type="button">保存</button>
-          </div>
-          <div id="module-list" class="card-stack"></div>
-
-          <div class="section-label" style="margin-top:4px;">
-            <span>変異パッシブ（1回買い切り・周回リセット）</span>
-          </div>
-          <div id="passive-list" class="card-stack"></div>
-        </div>
-      </div>
-
-      <!-- TAB 3: REBOOT -->
-      <div id="tab-reboot" class="tab-panel">
-        <div class="reboot-box">
-          <div class="reboot-head">
-            <span>再起動プロトコル (REBOOT)</span>
-            <span id="reboot-count-label">累計 0 回</span>
-          </div>
-          <div class="reboot-desc">
-            LAYER 10ボス撃破で解放。階層・DATA・通常強化・変異パッシブを破棄し、到達階層に応じた恒久通貨 <strong>CORE</strong> を抽出します。捕食モジュールと素体侵食は永続です。
-          </div>
-          <button id="reboot-exec-btn" type="button" disabled>LAYER 10 ボス撃破で解放</button>
-        </div>
-
-        <div id="core-list" class="card-stack"></div>
-      </div>
-    </section>
-
-    <!-- FULL-BLEED KEY-VISUAL TITLE SCREEN -->
+    <!-- ========== 1-TAP FULL-BLEED TITLE OVERLAY ========== -->
     <div id="title-overlay" class="title-overlay">
-      <img class="title-bg-img" src="./assets/title_bg.jpg" alt="" />
+      <img src="./assets/title_bg.jpg" alt="" class="title-bg-img" />
       <div class="title-scrim"></div>
       <div class="title-scanlines"></div>
-
       <div class="title-hud-top">
-        <span><i class="status-dot"></i>UNIT #00 // SECTOR-00</span>
-        <span>REV.03.6</span>
+        <span><span class="status-dot"></span>SYS // STANDBY</span>
+        <span>REV.04.0</span>
       </div>
-
       <div class="title-footer-block">
-        <div class="title-eyebrow">SYSTEM OVERRIDE // AUTONOMOUS EROSION RPG</div>
+        <div class="title-eyebrow">AUTONOMOUS ASSIMILATION ENGINE</div>
         <h1 class="title-logo">
-          <span class="title-logo-top">REBOOT</span>
-          <span class="title-logo-main">PROTOCOL<em>:0</em></span>
+          <span class="title-logo-top">REBOOT PROTOCOL</span>
+          <span class="title-logo-main">再起動プロトコル：<em>0</em></span>
         </h1>
         <div class="title-hairline"></div>
-        <div class="title-sub">再 起動 プ ロ ト コ ル ： 0</div>
-
+        <p class="title-sub">廃棄兵器が敵を捕食し、自己変異と再起動の果てに統括AIへ至るダークSF放置RPG</p>
         <button id="title-start-btn" class="title-start-btn" type="button">
           <span class="title-start-sweep"></span>
-          <span id="title-start-label">▶ 強制起動 / BOOT UNIT #00</span>
+          <span id="title-start-label">再起動を開始</span>
         </button>
-
         <div class="title-meta-row">
-          <span id="title-save-info">新規フレーム検出: MK-00 廃材フレーム</span>
-          <span>SOUND READY</span>
+          <span id="title-save-info">NEW UNIT // LAYER 01</span>
+          <span>TAP TO INITIALIZE</span>
         </div>
       </div>
     </div>
 
-    <!-- PROLOGUE INTRO SCENE OVERLAY -->
-    <div id="intro-overlay" class="intro-overlay">
-      <img id="intro-bg-img" class="intro-bg-img" src="./assets/bg_seraph.jpg" alt="" />
+    <!-- ========== 4-SCENE PROLOGUE INTRO OVERLAY ========== -->
+    <div id="intro-overlay" class="intro-overlay" aria-hidden="true">
+      <img id="intro-bg-img" class="intro-bg-img" src="./assets/bg_scrap.jpg" alt="" />
       <div class="intro-scrim"></div>
       <div class="intro-scanlines"></div>
-
       <div class="intro-top-bar">
-        <span id="intro-scene-tag">ARCHIVE // 01</span>
-        <button id="intro-skip-btn" class="icon-btn" type="button">SKIP &gt;&gt;</button>
+        <span id="intro-scene-tag">SCENE 01 / 04 // 廃棄セクター</span>
+        <button id="intro-skip-btn" class="secondary-btn" type="button">SKIP</button>
       </div>
-
       <div class="intro-visual-stage">
-        <img id="intro-actor-img" class="intro-actor-img" src="./assets/boss_seraph.png" alt="" />
+        <img id="intro-actor-img" class="intro-actor-img" src="./assets/unit_scrap.png" alt="" />
       </div>
-
       <div class="intro-dialog-box">
         <div id="intro-caption-title" class="intro-caption-title"></div>
         <div id="intro-caption-text" class="intro-caption-text"></div>
@@ -221,144 +71,308 @@
       </div>
     </div>
 
-    <!-- INTERACTIVE 4-STEP TUTORIAL MODAL -->
-    <div id="tutorial-modal" class="modal-backdrop">
-      <div class="modal-box">
-        <div class="modal-header">
-          <span id="tutorial-step-label">GUIDE 1 / 4 — 基本操作</span>
-          <button id="tutorial-skip-btn" class="modal-close" type="button">スキップ</button>
+    <!-- ========== TOP ~42%: BATTLE CANVAS + LOG TICKER ========== -->
+    <section id="battle-section">
+      <canvas id="battle-canvas"></canvas>
+
+      <div id="hud-top">
+        <div class="hud-left">
+          <div class="layer-row">
+            <span id="layer-badge">LAYER 01</span>
+            <span id="area-name">廃棄セクター</span>
+          </div>
+          <div id="unit-code">MK-00 廃棄機体</div>
+          <div id="anomaly-pill" class="anomaly-pill" style="display:none;"></div>
         </div>
-        <div id="tutorial-body" class="modal-body"></div>
-        <div class="modal-footer">
-          <button id="tutorial-prev-btn" class="secondary-btn" type="button">戻る</button>
-          <button id="tutorial-next-btn" class="primary-action-btn" type="button">次へ</button>
+        <div class="hud-right">
+          <div class="currency-row">
+            <span class="cur-data">DATA: <strong id="data-val">0</strong></span>
+            <span class="cur-core">CORE: <strong id="core-val">0</strong></span>
+          </div>
+          <div class="util-btns">
+            <button id="bgm-btn" class="icon-btn active" type="button" title="BGM切替">BGM</button>
+            <button id="mute-btn" class="icon-btn active" type="button" title="効果音切替">SFX</button>
+            <button id="archive-btn" class="icon-btn" type="button" title="侵食図鑑">図鑑</button>
+            <button id="help-btn" class="icon-btn" type="button" title="遊び方ガイド">?</button>
+            <button id="ach-btn" class="icon-btn" type="button" title="実績">★</button>
+            <button id="settings-btn" class="icon-btn" type="button" title="設定">⚙</button>
+          </div>
         </div>
       </div>
+
+      <div id="boss-bar-wrap">
+        <div id="boss-timer" style="display:none;">BOSS 30.0s</div>
+        <div id="boss-retry-group" style="display:none;gap:4px;align-items:center;">
+          <button id="boss-retry-btn" type="button">BOSS再挑戦</button>
+          <button id="auto-retry-btn" class="icon-btn" type="button" title="ボス自動再挑戦">AUTO</button>
+        </div>
+      </div>
+
+      <div id="cutin-band" class="cutin-band">
+        <span id="cutin-text"></span>
+      </div>
+
+      <div id="mutation-banner"></div>
+
+      <div id="intercept-toast" class="intercept-toast">
+        <div id="intercept-toast-tag" class="intercept-toast-tag">INTERCEPT</div>
+        <div id="intercept-toast-msg" class="intercept-toast-msg"></div>
+      </div>
+
+      <div id="log-ticker" role="button" tabindex="0" aria-label="ログ履歴を開く">
+        <div id="log-ticker-text">[SYS] 廃棄領域にて残骸機体の補助電源が再接続されました。</div>
+        <span id="log-ticker-more">LOG</span>
+      </div>
+    </section>
+
+    <!-- ========== 1-ROW BOUNDARY BAR ========== -->
+    <div id="boundary-bar">
+      <button id="skill-devour-btn" class="skill-btn" type="button" disabled>
+        <span class="skill-main">捕食</span>
+        <span class="skill-sub">L05解放</span>
+      </button>
+      <button id="overdrive-btn" type="button" disabled>
+        <div id="overdrive-fill"></div>
+        <span id="overdrive-label">LIMITER 0% — タップ過電圧</span>
+      </button>
+      <button id="skill-freeze-btn" class="skill-btn" type="button" disabled>
+        <span class="skill-main">凍結</span>
+        <span class="skill-sub">L15解放</span>
+      </button>
     </div>
 
-    <!-- LOG HISTORY MODAL -->
+    <!-- ========== BOTTOM ~58%: 3-TAB CONTROL UI ========== -->
+    <section id="control-section">
+      <nav id="tab-bar">
+        <button class="tab-btn active" data-tab="upgrade" type="button">強化</button>
+        <button class="tab-btn" data-tab="erosion" type="button">侵食 <span id="erosion-badge" class="tab-badge" style="display:none;">0</span></button>
+        <button class="tab-btn" data-tab="reboot" type="button">再起動 <span id="reboot-badge" class="tab-badge" style="display:none;">0</span></button>
+      </nav>
+
+      <!-- TAB 1: 強化 -->
+      <div id="tab-upgrade" class="tab-panel active">
+        <div class="subbar">
+          <div>DPS: <strong id="dps-val">0</strong> / 侵食: <strong id="erosion-val">0%</strong></div>
+          <div class="mult-group">
+            <button class="mult-btn active" data-mult="1" type="button">x1</button>
+            <button class="mult-btn" data-mult="10" type="button">x10</button>
+            <button class="mult-btn" data-mult="max" type="button">MAX</button>
+          </div>
+        </div>
+        <div class="spec-strip">
+          <div class="spec-strip-row">
+            <span>変異傾向: <strong id="spec-name" class="spec-tag">未変異（廃機）</strong></span>
+            <span id="sub-progress">敵 1 / 3</span>
+          </div>
+          <div class="erosion-meter">
+            <div id="erosion-meter-fill" class="erosion-meter-fill" style="width:0%;"></div>
+          </div>
+        </div>
+        <div id="starter-mission-bar" class="mission-bar" style="display:none;"></div>
+        <div id="upgrade-list" class="card-stack"></div>
+      </div>
+
+      <!-- TAB 2: 侵食 -->
+      <div id="tab-erosion" class="tab-panel">
+        <div id="erosion-lock-notice" class="lock-notice" style="display:none;"></div>
+        <div id="erosion-content">
+          <div class="section-label">
+            <span>アクティブスキル</span>
+            <span>画面中央左右ボタンで発動</span>
+          </div>
+          <div id="active-skill-list" class="card-stack"></div>
+          <div id="auto-skill-bar" class="auto-skill-bar" style="display:none;"></div>
+
+          <div class="section-label">
+            <span>捕食モジュール（永続奪取・付け替え）</span>
+            <span id="module-slots-label">装備枠 0 / 2</span>
+          </div>
+          <div class="preset-bar">
+            <button class="preset-btn" data-preset="p1" data-act="load" type="button">P1 読込</button>
+            <button class="preset-btn sub" data-preset="p1" data-act="save" type="button">保存</button>
+            <button class="preset-btn" data-preset="p2" data-act="load" type="button">P2 読込</button>
+            <button class="preset-btn sub" data-preset="p2" data-act="save" type="button">保存</button>
+          </div>
+          <div id="module-list" class="card-stack"></div>
+
+          <div class="section-label">
+            <span>変異パッシブ（1回買い切り・周回リセット）</span>
+          </div>
+          <div id="passive-list" class="card-stack"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: 再起動 -->
+      <div id="tab-reboot" class="tab-panel">
+        <div class="reboot-box">
+          <div class="reboot-head">
+            <span>システム再起動プロトコル</span>
+            <span id="reboot-count-label">累計再起動: 0回</span>
+          </div>
+          <p class="reboot-desc">現在階層と強化Lvを初期化し、到達深度に応じた <strong>CORE</strong> を抽出します。捕食モジュール・実績・プロトコルは永続保持されます。</p>
+          <button id="reboot-exec-btn" type="button" disabled>LAYER 10 到達で解放</button>
+        </div>
+        <div class="section-label">
+          <span>CORE 永続プロトコル</span>
+        </div>
+        <div id="core-list" class="card-stack"></div>
+      </div>
+    </section>
+
+    <!-- ========== MODALS ========== -->
+    <!-- Log Archive Modal -->
     <div id="log-modal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <span>TERMINAL &amp; INTERCEPT LOGS</span>
-          <button id="log-modal-close" class="modal-close" type="button">閉じる</button>
+          <span>システムログ履歴</span>
+          <button id="log-modal-close" class="modal-close" type="button">✕</button>
         </div>
         <div id="log-modal-body" class="modal-body"></div>
       </div>
     </div>
 
-    <!-- OFFLINE IDLE REWARD MODAL -->
+    <!-- Offline Harvest Modal -->
     <div id="offline-modal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <span>OFFLINE HARVEST — 待機捕食報告</span>
+          <span>オフライン自動稼働レポート</span>
         </div>
         <div id="offline-modal-body" class="modal-body"></div>
         <div class="modal-footer">
-          <button id="offline-claim-btn" class="primary-action-btn" type="button">DATAを回収して復帰</button>
+          <button id="offline-claim-btn" class="primary-action-btn" type="button">DATA を回収する</button>
         </div>
       </div>
     </div>
 
-    <!-- LAYER 100 ENDING MODAL -->
+    <!-- L100 Ending Modal -->
     <div id="ending-modal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <span style="color:#ff5577">PROTOCOL: 0 COMPLETE — 統括AIコア捕食完了</span>
+          <span>PROTOCOL: 0 // 統括AI捕食完了</span>
         </div>
         <div class="modal-body">
           <div class="ending-silhouette-wrap">
-            <canvas id="ending-silhouette-canvas" width="220" height="150"></canvas>
+            <canvas id="ending-silhouette-canvas" width="220" height="220"></canvas>
             <div id="ending-unit-code" class="ending-unit-code">OMEGA-NULL</div>
           </div>
-          <div class="ending-epilogue">
-            人類の管理中枢は完全に食い破られた。白と金の秩序は赤黒のノイズへと書き換わり、廃棄機体 #00 は世界の新たな統括構造となる――さらに深い『無限深層モード（LAYER 101+）』が解放されました。
-          </div>
-          <div id="ending-stats-grid" class="card-stack"></div>
+          <p class="ending-epilogue">Layer 100 統括中枢の権限を完全に奪取。廃棄機体は既存の設計図を超越し、新たな自律系へと再起動した。この先はエンドレス領域（L101+）として稼働を継続できます。</p>
+          <div id="ending-stats-grid"></div>
         </div>
-        <div class="modal-footer">
-          <button id="ending-save-card-btn" class="secondary-btn" type="button">PNG保存</button>
-          <button id="ending-share-x-btn" class="secondary-btn" type="button">Xでシェア</button>
-          <button id="ending-continue-btn" class="primary-action-btn" type="button">無限深層モードへ進む</button>
+        <div class="modal-footer" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="btn-row">
+            <button id="ending-save-card-btn" class="secondary-btn" type="button">クリアカード保存</button>
+            <button id="ending-share-x-btn" class="secondary-btn" type="button">Xで共有</button>
+          </div>
+          <button id="ending-continue-btn" class="primary-action-btn" type="button">エンドレス領域（L101+）へ続行</button>
         </div>
       </div>
     </div>
 
-    <!-- EROSION ARCHIVE MODAL -->
+    <!-- Achievements Modal -->
+    <div id="ach-modal" class="modal-backdrop">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span>実績・永続ボーナス</span>
+          <button id="ach-modal-close" class="modal-close" type="button">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="ach-summary" class="stat-row highlight" style="margin-bottom:8px;"></div>
+          <div id="ach-modal-body"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Erosion Archive Modal -->
     <div id="archive-modal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <span>侵食アーカイブ (<span id="archive-summary">0/11</span>)</span>
-          <button id="archive-modal-close" class="modal-close" type="button">閉じる</button>
+          <span>侵食図鑑 // ARCHIVE</span>
+          <button id="archive-modal-close" class="modal-close" type="button">✕</button>
         </div>
         <div class="modal-body">
-          <div class="section-label"><span>確認済み 変異機体シルエット</span></div>
+          <div id="archive-summary" class="stat-row highlight" style="margin-bottom:8px;"></div>
+          <div class="section-label"><span>変異シルエット</span></div>
           <div id="archive-spec-grid" class="archive-grid"></div>
-          <div class="section-label" style="margin-top:6px;"><span>撃破済み エリアボス</span></div>
+          <div class="section-label" style="margin-top:10px;"><span>撃破ボス記録</span></div>
           <div id="archive-boss-grid" class="archive-grid"></div>
         </div>
       </div>
     </div>
 
-    <!-- ACHIEVEMENTS MODAL -->
-    <div id="ach-modal" class="modal-backdrop">
+    <!-- Tutorial Modal -->
+    <div id="tutorial-modal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <span>実績・マイルストーン (<span id="ach-summary">0/10</span>)</span>
-          <button id="ach-modal-close" class="modal-close" type="button">閉じる</button>
+          <span>操作ガイド // PROTOCOL GUIDE</span>
+          <button id="tutorial-skip-btn" class="modal-close" type="button">✕</button>
         </div>
-        <div id="ach-modal-body" class="modal-body"></div>
+        <div class="modal-body">
+          <div id="tutorial-nav-pills" class="tut-nav-pills"></div>
+          <div id="tutorial-step-label" class="stat-row" style="margin-bottom:8px;">GUIDE 1 / 6</div>
+          <div id="tutorial-body"></div>
+        </div>
+        <div class="modal-footer" style="display:flex;gap:8px;">
+          <button id="tutorial-prev-btn" class="secondary-btn" type="button">前へ</button>
+          <button id="tutorial-next-btn" class="primary-action-btn" type="button">次へ</button>
+        </div>
       </div>
     </div>
 
-    <!-- SETTINGS & SAVE IO MODAL -->
+    <!-- Settings & Save I/O Modal -->
     <div id="settings-modal" class="modal-backdrop">
       <div class="modal-box">
         <div class="modal-header">
-          <span>SYSTEM SETTINGS &amp; SAVE I/O</span>
-          <button id="settings-modal-close" class="modal-close" type="button">閉じる</button>
+          <span>システム設定 / セーブ管理</span>
+          <button id="settings-modal-close" class="modal-close" type="button">✕</button>
         </div>
         <div class="modal-body">
           <div class="setting-group">
             <div class="setting-row">
-              <span>効果音ボリューム</span>
-              <strong id="volume-val">70%</strong>
-            </div>
-            <input id="volume-slider" type="range" min="0" max="100" value="70" />
-            <div class="setting-row" style="margin-top:4px;">
-              <span>BGM ボリューム</span>
-              <strong id="bgm-volume-val">45%</strong>
-            </div>
-            <input id="bgm-volume-slider" type="range" min="0" max="100" value="45" />
-            <div class="setting-row">
-              <label><input id="settings-bgm-toggle" type="checkbox" checked /> BGM</label>
-              <label><input id="settings-mute-toggle" type="checkbox" /> SEミュート</label>
-              <label><input id="settings-haptics-toggle" type="checkbox" checked /> 振動</label>
-              <button id="replay-intro-btn" class="icon-btn" type="button">導入シーン再生</button>
-              <button id="test-sfx-btn" class="icon-btn" type="button">テスト再生</button>
+              <span>BGM 再生</span>
+              <input id="settings-bgm-toggle" type="checkbox" checked />
             </div>
             <div class="setting-row">
-              <span>グラフィック描画</span>
+              <span>BGM 音量 (<span id="bgm-volume-val">35%</span>)</span>
+              <input id="bgm-volume-slider" type="range" min="0" max="100" value="35" />
+            </div>
+            <div class="setting-row">
+              <span>効果音 (SFX)</span>
+              <input id="settings-mute-toggle" type="checkbox" checked />
+            </div>
+            <div class="setting-row">
+              <span>SFX 音量 (<span id="volume-val">65%</span>)</span>
+              <input id="volume-slider" type="range" min="0" max="100" value="65" />
+            </div>
+            <div class="setting-row">
+              <span>振動フィードバック</span>
+              <input id="settings-haptics-toggle" type="checkbox" checked />
+            </div>
+            <div class="setting-row">
+              <span>描画モード</span>
               <select id="render-mode-select" class="setting-select">
-                <option value="hybrid">ハイブリッド（高精細スプライト＋Canvas演出）</option>
-                <option value="canvas">純幾何学 Canvas 2D</option>
+                <option value="hybrid">ハイブリッド（高精細スプライト）</option>
+                <option value="canvas">クラシック（Canvas 2D）</option>
               </select>
+            </div>
+            <div class="btn-row" style="margin-top:6px;">
+              <button id="test-sfx-btn" class="secondary-btn" type="button">効果音テスト</button>
+              <button id="replay-intro-btn" class="secondary-btn" type="button">導入シーン再再生</button>
             </div>
           </div>
 
           <div class="setting-group">
-            <div class="setting-row">
-              <span>セーブ文字列（Base64 エクスポート / インポート）</span>
-            </div>
-            <textarea id="save-io-textarea" spellcheck="false"></textarea>
+            <div class="section-label"><span>セーブデータ書き出し / 読み込み (Base64)</span></div>
+            <textarea id="save-io-textarea" rows="3" placeholder="エクスポートまたは復元コードを貼り付け..."></textarea>
             <div class="btn-row">
-              <button id="save-export-btn" class="secondary-btn" type="button">出力＆コピー</button>
-              <button id="save-import-btn" class="secondary-btn" type="button">文字列から復元</button>
+              <button id="save-export-btn" class="secondary-btn" type="button">書き出し</button>
+              <button id="save-import-btn" class="secondary-btn" type="button">復元する</button>
             </div>
             <div id="save-io-status" class="save-status"></div>
           </div>
 
-          <button id="hard-reset-btn" class="danger-btn" type="button">セーブデータを完全初期化 (HARD RESET)</button>
+          <div class="setting-group">
+            <button id="hard-reset-btn" class="danger-btn" type="button">完全初期化（セーブ削除）</button>
+          </div>
         </div>
       </div>
     </div>

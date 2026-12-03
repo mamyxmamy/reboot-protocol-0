@@ -78,6 +78,7 @@ export function createUI({ state, data, battle, actions }) {
     erosionLockNotice: document.getElementById('erosion-lock-notice'),
     erosionContent: document.getElementById('erosion-content'),
     moduleSlotsLabel: document.getElementById('module-slots-label'),
+    activeSkillList: document.getElementById('active-skill-list'),
     moduleList: document.getElementById('module-list'),
     passiveList: document.getElementById('passive-list'),
     autoSkillBar: document.getElementById('auto-skill-bar'),
@@ -93,7 +94,9 @@ export function createUI({ state, data, battle, actions }) {
     introCaptionText: document.getElementById('intro-caption-text'),
     introDots: document.getElementById('intro-dots'),
     introNextBtn: document.getElementById('intro-next-btn'),
+    starterMissionBar: document.getElementById('starter-mission-bar'),
     tutorialModal: document.getElementById('tutorial-modal'),
+    tutorialNavPills: document.getElementById('tutorial-nav-pills'),
     tutorialStepLabel: document.getElementById('tutorial-step-label'),
     tutorialBody: document.getElementById('tutorial-body'),
     tutorialPrevBtn: document.getElementById('tutorial-prev-btn'),
@@ -136,7 +139,7 @@ export function createUI({ state, data, battle, actions }) {
   function showCutIn(msg, kind = 'overdrive') {
     if (!el.cutinBand || !el.cutinText) return;
     el.cutinText.textContent = msg;
-    el.cutinBand.classList.remove('boss', 'overdrive', 'show');
+    el.cutinBand.classList.remove('boss', 'overdrive', 'freeze', 'show');
     el.cutinBand.classList.add(kind);
     void el.cutinBand.offsetWidth;
     el.cutinBand.classList.add('show');
@@ -178,11 +181,26 @@ export function createUI({ state, data, battle, actions }) {
     const unlocked = isSkillUnlocked(state, skillId);
     const cd = state.skillCooldowns?.[skillId] || 0;
     const isAuto = (state.protocols?.autoSkills || 0) >= 1 && state.autoSkillEnabled?.[skillId];
+    const enemy = battle.runtime.enemy;
+    const isFrozen = (state.skillEffects?.freezeTimer || 0) > 0;
+
+    // Detect optimal cast timing for clear visual guidance!
+    let isExecuteWindow = false;
+    if (skillId === 'devour' && unlocked && cd <= 0 && enemy && enemy.maxHp > 0) {
+      const dDef = data.abilities.activeSkills.find(s => s.id === 'devour');
+      const anomaly = getEndlessAnomaly(state.floor, data);
+      const thr = (enemy.isBoss ? (dDef?.executeBossRatio ?? 0.12) : (dDef?.executeMobRatio ?? 0.25)) + (anomaly?.executeBonus ?? 0);
+      isExecuteWindow = (enemy.hp / enemy.maxHp) <= thr;
+    }
+    const isFreezeBossHint = skillId === 'freeze' && unlocked && cd <= 0 && enemy?.isBoss && !isFrozen;
 
     btn.classList.toggle('locked', !unlocked);
     btn.classList.toggle('on-cd', unlocked && cd > 0);
     btn.classList.toggle('ready', unlocked && cd <= 0);
     btn.classList.toggle('auto-on', isAuto);
+    btn.classList.toggle('execute-alert', isExecuteWindow);
+    btn.classList.toggle('freeze-active', skillId === 'freeze' && isFrozen);
+    btn.classList.toggle('freeze-hint', isFreezeBossHint);
     btn.disabled = !unlocked || cd > 0;
 
     const mainSpan = btn.querySelector('.skill-main');
@@ -190,9 +208,18 @@ export function createUI({ state, data, battle, actions }) {
     if (!unlocked) {
       mainSpan.textContent = 'LOCK';
       subSpan.textContent = `L${String(unlockFloor).padStart(2, '0')}`;
+    } else if (skillId === 'freeze' && isFrozen) {
+      mainSpan.textContent = '凍結中';
+      subSpan.textContent = `${state.skillEffects.freezeTimer.toFixed(1)}s`;
     } else if (cd > 0) {
       mainSpan.textContent = shortName;
       subSpan.textContent = `${Math.ceil(cd)}s`;
+    } else if (isExecuteWindow) {
+      mainSpan.textContent = '即死!';
+      subSpan.textContent = '捕食可';
+    } else if (isFreezeBossHint) {
+      mainSpan.textContent = '凍結';
+      subSpan.textContent = 'BOSS推奨';
     } else {
       mainSpan.textContent = shortName;
       subSpan.textContent = isAuto ? 'AUTO' : 'READY';
@@ -314,6 +341,8 @@ export function createUI({ state, data, battle, actions }) {
       }
     }
 
+    updateStarterMissionBar(mut);
+
     const erosionUnlocked = isErosionTabUnlocked(state);
     el.tabErosionBtn.classList.toggle('tab-locked', !erosionUnlocked);
     el.erosionBadge.style.display = erosionUnlocked && buyablePassives > 0 ? 'inline-block' : 'none';
@@ -388,6 +417,40 @@ export function createUI({ state, data, battle, actions }) {
         btn.textContent = `${sk.shortLabel} AUTO: ${!skUnlocked ? '未解放' : state.autoSkillEnabled[sk.id] ? 'ON' : 'OFF'}`;
         btn.addEventListener('click', () => actions.onToggleAutoSkill(sk.id));
         el.autoSkillBar.appendChild(btn);
+      }
+    }
+
+    // Active Skills full effect cards so players always know exactly what 捕食 & 凍結 do!
+    if (el.activeSkillList) {
+      el.activeSkillList.innerHTML = '';
+      for (const sk of data.abilities.activeSkills) {
+        const skUnlocked = isSkillUnlocked(state, sk.id);
+        const cd = state.skillCooldowns?.[sk.id] || 0;
+        const card = document.createElement('div');
+        card.className = `card cyber-card ${skUnlocked ? '' : 'locked-card'}`;
+        card.style.setProperty('--card-rail', skUnlocked ? sk.color : '#38465e');
+        card.innerHTML = `
+          <div class="card-icon" style="color:${skUnlocked ? sk.color : '#54637a'}">${sk.id === 'devour' ? ICONS.atk : ICONS.clock}</div>
+          <div class="card-info">
+            <div class="card-title">
+              <span style="color:${skUnlocked ? sk.color : '#6d7b92'}">${sk.name}</span>
+              <span class="lv-pill">${skUnlocked ? `CT ${sk.cooldown}秒` : `L${String(sk.unlockBossFloor).padStart(2, '0')}ボス解放`}</span>
+            </div>
+            <div class="card-desc">${sk.desc}</div>
+          </div>
+          <button class="buy-btn" ${(!skUnlocked || cd > 0) ? 'disabled' : ''}>
+            <span>${!skUnlocked ? 'LOCK' : cd > 0 ? `${Math.ceil(cd)}s` : '発動'}</span>
+            <span class="buy-sub">${sk.shortLabel}</span>
+          </button>
+        `;
+        if (skUnlocked) {
+          card.querySelector('button').addEventListener('click', () => {
+            battle.triggerActiveSkill(sk.id);
+            updateHud();
+            renderPanels();
+          });
+        }
+        el.activeSkillList.appendChild(card);
       }
     }
 
@@ -605,40 +668,278 @@ export function createUI({ state, data, battle, actions }) {
 
   const TUTORIAL_STEPS = [
     {
-      head: 'GUIDE 1 / 4 — オート戦闘＆タップ過電圧',
-      title: '戦闘は自動！画面タップで暴走を加速',
-      text: '自機は自動で敵を攻撃し、撃破すると通貨 <strong>DATA</strong> を獲得します。バトル画面をタップすると中央の <strong>LIMITER（暴走ゲージ）</strong> が急速チャージされます。',
-      tip: '💡 ボス戦中に赤い警告リング（⚡TAP! 弱点ブレイク）が出たら、画面タップかスキル発動で割り込むと大ダメージ＆制限時間延長！'
+      pill: '1.戦闘',
+      head: 'GUIDE 1 / 6 — オート戦闘＆タップ過電圧',
+      title: '戦闘は完全オート！画面タップで暴走＆弱点破壊',
+      visual: `
+        <div class="tut-visual">
+          <div class="tut-scene-row">
+            <div class="tut-sprite-box"><img src="./assets/unit_scrap.png" alt="自機" /><span class="tut-sprite-cap">自機（自動射撃）</span></div>
+            <div class="tut-beam"></div>
+            <div class="tut-sprite-box"><img src="./assets/mob_scrap.png" alt="敵機" /><span class="tut-sprite-cap">撃破で DATA</span></div>
+          </div>
+        </div>`,
+      points: [
+        '自機は自動で敵を攻撃し、撃破するたびに強化通貨 <strong>DATA</strong> を回収します。',
+        'バトル画面をタップすると中央の <strong>LIMITER（暴走ゲージ）</strong> が急速チャージされます。',
+        'ボス戦中に<strong>赤い警告リング（⚡COUNTER BREAK）</strong>が出たらタップかスキルで割り込み！大ダメージ＋制限時間 <strong>+2.5秒延長</strong>。'
+      ],
+      tip: '💡 放置でも進みますが、ボス戦だけタップで割り込むと突破速度が一気に上がります。'
     },
     {
-      head: 'GUIDE 2 / 4 — 育成の偏りで「自動変異」',
-      title: '伸ばしたステータスで機体と必殺技が進化',
-      text: '下部『強化』タブの4項目（ATK / SPD / CRIT / GAIN）のうち、突出して伸ばした系統へ機体の見た目と暴走技が自動変異します。4種すべてを均等に伸ばすと最強の<strong>『複合災厄体』</strong>へ進化！',
-      tip: '💡 右上の x1 / x10 / MAX でまとめて強化できます。迷ったらまずは ATK と GAIN を伸ばすのがおすすめ。'
+      pill: '2.進化',
+      head: 'GUIDE 2 / 6 — 5段階進化＆複合変異',
+      title: '強化した系統に合わせて機体が5段階に自動変形',
+      visual: `
+        <div class="tut-visual">
+          <div class="tut-evo-strip">
+            <div class="tut-evo-cell"><img src="./assets/unit_scrap.png" alt="" /><span>ST.0 廃機</span></div>
+            <div class="tut-evo-cell"><img src="./assets/unit_stage1.png" alt="" /><span>ST.1 稼働</span></div>
+            <div class="tut-evo-cell"><img src="./assets/unit_stage2_heavy.png" alt="" /><span>ST.2 重装</span></div>
+            <div class="tut-evo-cell"><img src="./assets/unit_atk.png" alt="" /><span>ST.3 特化</span></div>
+            <div class="tut-evo-cell"><img src="./assets/unit_atk_spd.png" alt="" /><span>ST.4 複合</span></div>
+          </div>
+        </div>`,
+      points: [
+        '<strong>ATK（火力）/ SPD（連射）/ CRIT（会心）/ GAIN（報酬）</strong> の4種を強化すると、機体サイズと武装が <strong>ST.0 → ST.4</strong> まで段階的に進化！',
+        '2つの能力を同時に伸ばすと <strong>重装弾幕機・狙撃処刑機・捕食砲台</strong> など6種の<strong>複合変異</strong>へ分岐します。',
+        '4種すべてを均等に高水準まで育てると最終形態<strong>『複合災厄体』</strong>へ到達します。'
+      ],
+      tip: '💡 右上の [x1 / x10 / MAX] で一括強化可能。序盤は ATK と GAIN を軸に伸ばすと安定します。'
     },
     {
-      head: 'GUIDE 3 / 4 — 暴走・スキル・侵食タブ',
-      title: 'LIMITER 100% で暴走発動！ボス撃破で新機能解放',
-      text: '中央バーが 100% になったらタップして <strong>OVERDRIVE（暴走）</strong> 発動！さらに LAYER 05 ボス撃破で左のスキル<strong>『強制捕食』</strong>と<strong>『侵食』タブ</strong>、LAYER 15 で右の<strong>『クロック停止』</strong>が解放されます。',
-      tip: '💡 『強制捕食』は敵HPが残りわずかな時に撃つと即死吸収＋報酬アップ＆暴走ゲージ+15%！'
+      pill: '3.暴走',
+      head: 'GUIDE 3 / 6 — 暴走（OVERDRIVE）と過熱冷却',
+      title: 'LIMITER 100% で安全装置解除！瞬間火力でボスを貫け',
+      visual: `
+        <div class="tut-visual">
+          <div class="tut-mock-bars">
+            <div class="tut-mock-bar ready">[ LOCK解除 / 暴走発動 ] — 100%でタップ！</div>
+            <div class="tut-mock-bar active">⚡ OVERDRIVE 12.0s — 火力＆連射爆増＋黒芯レーザー</div>
+            <div class="tut-mock-bar oh">🔥 OH冷却 — 終了後は一時減速（強化で熱暴走攻撃に変化）</div>
+          </div>
+        </div>`,
+      points: [
+        '中央バーが100%になったらタップで <strong>OVERDRIVE（12秒間）</strong> が発動し、火力・連射・演出が一気に跳ね上がります。',
+        '暴走終了後は数秒間の<strong>過熱冷却（OVERHEAT）</strong>に入り速度が落ちますが、再起動プロトコルやモジュールでデメリットを攻撃へ反転できます。'
+      ],
+      tip: '💡 ボス階層（5の倍数）の直前でゲージを温存し、ボス登場と同時に暴走するのが鉄板です。'
     },
     {
-      head: 'GUIDE 4 / 4 — 再起動（REBOOT）で限界突破',
-      title: '勝てなくなったら『再起動』で恒久強化',
-      text: 'LAYER 10 突破で<strong>『再起動』タブ</strong>とボス捕食モジュールが解放されます。再起動すると階層とDATAは戻りますが、恒久通貨 <strong>CORE</strong> を獲得して基礎火力や自動暴走を永続強化でき、次周回は一気に先へ進めます。',
-      tip: '🎯 目標は LAYER 100 統括AIコアの撃破！いつでも右上の [?] ボタンからこのガイドを見返せます。'
+      pill: '4.スキル',
+      head: 'GUIDE 4 / 6 — アクティブスキル「捕食」＆「凍結」',
+      title: '画面中央左右の2大スキルを使い分けろ',
+      visual: `
+        <div class="tut-visual">
+          <div class="tut-skill-grid">
+            <div class="tut-skill-card devour">
+              <div class="tut-skill-head"><span style="color:#ff5577;">☠ 捕食 (DEVOUR)</span><span>L05解放</span></div>
+              通常は <strong>ATK×6倍</strong>。<br>敵HP <strong>25%以下（ボス12%以下）</strong>で赤点滅し<strong>即死処刑＋DATA+60%＋暴走+15%</strong>！
+            </div>
+            <div class="tut-skill-card freeze">
+              <div class="tut-skill-head"><span style="color:#38e8ff;">❄ 凍結 (FREEZE)</span><span>L15解放</span></div>
+              <strong>6秒間</strong>、敵と<strong>ボス制限時間タイマーを完全停止</strong>！さらに期間中は<strong>被ダメージ1.5倍</strong>。
+            </div>
+          </div>
+        </div>`,
+      points: [
+        '<strong>最強コンボ</strong>：ボス戦で <strong>『暴走』＋『凍結』</strong> を同時に重ね、残りHP12%以下で赤点滅した <strong>『捕食』</strong> でトドメを刺す！',
+        '再起動プロトコル<strong>『自律スキル制御』</strong>を取ると、自動発動ON/OFFも切替可能になります。'
+      ],
+      tip: '💡 『捕食』はボタンに「即死OK!」と出た瞬間に押すのが最大効率です。'
+    },
+    {
+      pill: '5.侵食',
+      head: 'GUIDE 5 / 6 — 侵食タブ：捕食モジュール＆パッシブ',
+      title: 'ボスから奪った部品を付け替えてビルドを構築',
+      visual: `
+        <div class="tut-visual">
+          <div class="tut-scene-row">
+            <div class="tut-sprite-box sm"><img src="./assets/boss_scrap.png" alt="" /><span class="tut-sprite-cap">L10 圧縮プレス</span></div>
+            <div class="tut-sprite-box sm"><img src="./assets/boss_sentry.png" alt="" /><span class="tut-sprite-cap">L25 クロック改竄</span></div>
+            <div class="tut-sprite-box sm"><img src="./assets/boss_aegis.png" alt="" /><span class="tut-sprite-cap">L45 反転イージス</span></div>
+            <div class="tut-sprite-box sm"><img src="./assets/boss_valkyrie.png" alt="" /><span class="tut-sprite-cap">L70 堕天の残滓</span></div>
+          </div>
+        </div>`,
+      points: [
+        '<strong>捕食モジュール（永続）</strong>：節目のボス初回撃破で奪取。再起動しても消えず、<strong>P1 / P2 プリセット</strong>で周回用・ボス用を瞬時に切替できます。',
+        '<strong>変異パッシブ（周回ごと）</strong>：各能力Lv.8到達で解放。余剰ダメージを次の敵へ引き継ぐ<strong>『過剰出力伝播』</strong>などは雑魚掃討が爆速になります。'
+      ],
+      tip: '💡 モジュール装備枠は初期2枠ですが、再起動プロトコルで最大3枠まで拡張できます。'
+    },
+    {
+      pill: '6.再起動',
+      head: 'GUIDE 6 / 6 — 再起動（REBOOT）＆LAYER 100',
+      title: '行き詰まったら迷わず『再起動』して CORE を稼げ',
+      visual: `
+        <div class="tut-visual">
+          <div class="tut-loop-row">
+            <div class="tut-loop-node">L10+ 到達</div>
+            <span class="tut-loop-arrow">▶</span>
+            <div class="tut-loop-node core">CORE 抽出</div>
+            <span class="tut-loop-arrow">▶</span>
+            <div class="tut-loop-node">永続プロトコル</div>
+            <span class="tut-loop-arrow">▶</span>
+            <div class="tut-loop-node" style="border-color:#ffd76a;color:#ffd76a;">L100 統括AI</div>
+          </div>
+        </div>`,
+      points: [
+        'LAYER 10 突破で<strong>『再起動』タブ</strong>が解放。階層とDATAは初期化されますが、恒久通貨 <strong>CORE</strong> を獲得します。',
+        '捕食モジュール・実績ボーナス・侵食図鑑は<strong>すべて引き継ぎ</strong>。COREで基礎火力や初期DATAを上げると次周回は数分で前回を超えます。',
+        '<strong>LAYER 100 統括AIコア</strong>撃破でエンディング＆クリアカード発行、その後は <strong>L101+ エンドレス異変領域</strong>へ挑めます！'
+      ],
+      tip: '🎯 いつでも右上の [?] ボタンから現在のタブに合ったページを開けます。'
     }
   ];
   let tutorialIndex = 0;
 
+  const STARTER_MISSIONS = [
+    {
+      id: 'm1_upgrade',
+      guideIdx: 1,
+      label: 'いずれかの能力を合計 Lv.3 まで強化する',
+      rewardLabel: '+35 DATA',
+      progress: (s) => {
+        const sum = (s.upgrades.atk || 0) + (s.upgrades.spd || 0) + (s.upgrades.crit || 0) + (s.upgrades.gain || 0);
+        return { cur: Math.min(3, sum), max: 3, done: sum >= 3 };
+      },
+      grant: (s) => { s.data = safeNum(s.data + 35); }
+    },
+    {
+      id: 'm2_overdrive',
+      guideIdx: 2,
+      label: '画面タップで溜めて『暴走』を1回発動する',
+      rewardLabel: '+90 DATA',
+      progress: (s) => {
+        const c = s.totalOverdrives || 0;
+        return { cur: Math.min(1, c), max: 1, done: c >= 1 };
+      },
+      grant: (s) => { s.data = safeNum(s.data + 90); }
+    },
+    {
+      id: 'm3_evolve',
+      guideIdx: 1,
+      label: '強化を進めて自機を ST.1 以上へ進化させる',
+      rewardLabel: '+180 DATA',
+      progress: (s, mut) => {
+        const st = mut?.stage ?? 0;
+        return { cur: Math.min(1, st), max: 1, done: st >= 1 };
+      },
+      grant: (s) => { s.data = safeNum(s.data + 180); }
+    },
+    {
+      id: 'm4_devour',
+      guideIdx: 3,
+      label: 'L05到達後、左ボタン『捕食』を1回発動する',
+      rewardLabel: '+450 DATA',
+      progress: (s) => {
+        const c = s.totalSkillsUsed || 0;
+        return { cur: Math.min(1, c), max: 1, done: c >= 1 };
+      },
+      grant: (s) => { s.data = safeNum(s.data + 450); }
+    },
+    {
+      id: 'm5_boss10',
+      guideIdx: 5,
+      label: 'LAYER 10 ボス『廃棄圧縮機』を撃破する',
+      rewardLabel: '+2 CORE',
+      progress: (s) => {
+        const ok = (s.highestFloorEver || 1) >= 11 || Boolean(s.unlockedModules?.press);
+        return { cur: ok ? 1 : 0, max: 1, done: ok };
+      },
+      grant: (s) => { s.core = safeNum(s.core + 2); }
+    }
+  ];
+
+  function getActiveStarterMission(mut) {
+    if (state.flags.missionDismissed) return null;
+    const claimed = state.flags.missionsClaimed || {};
+    for (let i = 0; i < STARTER_MISSIONS.length; i++) {
+      const m = STARTER_MISSIONS[i];
+      if (!claimed[m.id]) {
+        return { idx: i, mission: m, prog: m.progress(state, mut) };
+      }
+    }
+    return null;
+  }
+
+  function updateStarterMissionBar(mut) {
+    if (!el.starterMissionBar) return;
+    const active = getActiveStarterMission(mut);
+    if (!active) {
+      el.starterMissionBar.style.display = 'none';
+      return;
+    }
+    const { idx, mission, prog } = active;
+    el.starterMissionBar.style.display = 'flex';
+    el.starterMissionBar.classList.toggle('ready', prog.done);
+    const sig = `${mission.id}:${prog.cur}:${prog.done ? 1 : 0}`;
+    if (el.starterMissionBar.dataset.sig === sig) return;
+    el.starterMissionBar.dataset.sig = sig;
+    el.starterMissionBar.innerHTML = `
+      <div class="mission-info">
+        <div class="mission-kicker">
+          <span>MISSION ${idx + 1} / ${STARTER_MISSIONS.length}</span>
+          <span>(${prog.cur}/${prog.max})</span>
+          <span>報酬: ${mission.rewardLabel}</span>
+        </div>
+        <div class="mission-text">${mission.label}</div>
+      </div>
+      <div class="mission-actions">
+        ${prog.done
+          ? `<button type="button" class="mission-btn claim" data-mact="claim">受取</button>`
+          : `<button type="button" class="mission-btn" data-mact="guide">?</button>`}
+        <button type="button" class="mission-btn close" data-mact="dismiss" title="非表示">✕</button>
+      </div>
+    `;
+  }
+
+  function handleStarterMissionAction(act) {
+    const mut = getMutationInfo(state);
+    const active = getActiveStarterMission(mut);
+    if (!active) return false;
+    if (act === 'dismiss') {
+      state.flags.missionDismissed = true;
+      updateStarterMissionBar(mut);
+      return true;
+    }
+    if (act === 'guide') {
+      openTutorialModal(active.mission.guideIdx);
+      return false;
+    }
+    if (act === 'claim' && active.prog.done) {
+      if (!state.flags.missionsClaimed) state.flags.missionsClaimed = {};
+      state.flags.missionsClaimed[active.mission.id] = true;
+      active.mission.grant(state);
+      const nextActive = getActiveStarterMission(mut);
+      if (!nextActive) {
+        showBanner(`✓ 初期起動ミッション全達成！（${active.mission.rewardLabel} 獲得）`);
+      } else {
+        showBanner(`✓ MISSION達成！報酬 ${active.mission.rewardLabel} 獲得`);
+      }
+      el.starterMissionBar.dataset.sig = '';
+      updateStarterMissionBar(mut);
+      updateHud();
+      return true;
+    }
+    return false;
+  }
+
   function renderTutorialStep() {
     const step = TUTORIAL_STEPS[tutorialIndex];
     el.tutorialStepLabel.textContent = step.head;
+    if (el.tutorialNavPills) {
+      el.tutorialNavPills.innerHTML = TUTORIAL_STEPS.map((s, i) =>
+        `<button type="button" class="tut-pill ${i === tutorialIndex ? 'active' : ''}" data-tut-idx="${i}">${s.pill}</button>`
+      ).join('');
+    }
+    const pts = step.points.map(p => `<li>${p}</li>`).join('');
     const dots = TUTORIAL_STEPS.map((_, i) => `<span class="tut-dot ${i === tutorialIndex ? 'active' : ''}"></span>`).join('');
     el.tutorialBody.innerHTML = `
       <div class="tut-card">
         <div class="tut-title">${step.title}</div>
-        <div class="tut-text">${step.text}</div>
+        ${step.visual || ''}
+        <ul class="tut-points">${pts}</ul>
         <div class="tut-tip">${step.tip}</div>
         <div class="tut-dots">${dots}</div>
       </div>
@@ -651,6 +952,14 @@ export function createUI({ state, data, battle, actions }) {
     tutorialIndex = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, startIdx));
     renderTutorialStep();
     el.tutorialModal.classList.add('open');
+  }
+
+  function openContextTutorial() {
+    const activeTabBtn = document.querySelector('.tab-btn.active');
+    const tab = activeTabBtn ? activeTabBtn.dataset.tab : 'upgrade';
+    if (tab === 'erosion') openTutorialModal(3);
+    else if (tab === 'reboot') openTutorialModal(5);
+    else openTutorialModal(0);
   }
 
   function stepTutorial(delta) {
@@ -824,7 +1133,9 @@ export function createUI({ state, data, battle, actions }) {
     advanceIntro,
     closeIntroOverlay,
     openTutorialModal,
+    openContextTutorial,
     stepTutorial,
+    handleStarterMissionAction,
     openLogModal,
     openOfflineModal,
     openEndingModal,

@@ -342,7 +342,27 @@ async function boot() {
     ui.el.settingsModal.classList.remove('open');
     ui.openIntroOverlay(null);
   });
-  document.getElementById('help-btn').addEventListener('click', () => ui.openTutorialModal(0));
+  document.getElementById('help-btn').addEventListener('click', () => ui.openContextTutorial());
+  if (ui.el.tutorialNavPills) {
+    ui.el.tutorialNavPills.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-tut-idx]');
+      if (!btn) return;
+      AudioFX.playTap();
+      ui.openTutorialModal(Number(btn.dataset.tutIdx) || 0);
+    });
+  }
+  if (ui.el.starterMissionBar) {
+    ui.el.starterMissionBar.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-mact]');
+      if (!btn) return;
+      AudioFX.unlock();
+      AudioFX.playTap();
+      if (ui.handleStarterMissionAction(btn.dataset.mact)) {
+        ui.renderPanels();
+        saveGame(state, data);
+      }
+    });
+  }
   document.getElementById('tutorial-prev-btn').addEventListener('click', () => ui.stepTutorial(-1));
   document.getElementById('tutorial-next-btn').addEventListener('click', () => {
     if (ui.stepTutorial(1)) saveGame(state, data);

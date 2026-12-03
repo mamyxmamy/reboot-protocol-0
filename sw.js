@@ -1,13 +1,10 @@
-// sw.js
-// Network-First for HTML/CSS/JS/JSON (so GitHub Pages updates apply immediately without stale cache freezes!)
-// Cache-First for static media assets (images & MP3) for fast mobile loading and offline play.
-
-const CACHE_NAME = 'reboot-protocol-0-v3-6';
-const PRECACHE_ASSETS = [
+// sw.js — Network-First for app code/data, Cache-First for media assets
+const CACHE_NAME = 'reboot-protocol-0-v4-0';
+const CORE_SHELL = [
   './',
   './index.html',
-  './manifest.json',
   './css/style.css',
+  './manifest.json',
   './src/main.js',
   './src/state.js',
   './src/mutation.js',
@@ -27,7 +24,8 @@ const PRECACHE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) => cache.addAll(CORE_SHELL))
+      .catch(() => {})
       .then(() => self.skipWaiting())
   );
 });
@@ -41,38 +39,43 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  const isMedia = /\.(png|jpe?g|webp|mp3|ogg|wav)$/i.test(url.pathname);
+  const isCodeOrDoc =
+    req.mode === 'navigate' ||
+    /\.(html|css|js|mjs|json)$/i.test(url.pathname) ||
+    url.pathname.endsWith('/');
 
-  if (isMedia) {
-    // Cache-First for heavy static images/audio
+  if (isCodeOrDoc) {
+    // Network-First so GitHub Pages updates apply immediately without stale freeze bugs
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((res) => {
-          if (res && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
-          }
-          return res;
-        });
-      })
-    );
-  } else {
-    // Network-First for HTML/CSS/JS/JSON so updates deploy immediately!
-    event.respondWith(
-      fetch(event.request)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          if (res && res.status === 200) {
+          if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(req))
     );
+    return;
   }
+
+  // Cache-First for heavy images & audio
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      });
+    })
+  );
 });
