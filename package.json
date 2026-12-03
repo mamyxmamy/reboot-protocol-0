@@ -1,0 +1,9 @@
+{
+  "name": "reboot-protocol-0",
+  "private": true,
+  "type": "module",
+  "description": "REBOOT PROTOCOL: 0 — Zero-build ES Modules idle/incremental RPG",
+  "scripts": {
+    "verify": "node scripts/verify_balance.mjs"
+  }
+}
