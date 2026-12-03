@@ -24,6 +24,18 @@ import {
 } from './abilities.js';
 import { exportSaveString } from './state.js';
 
+const ICONS = {
+  atk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17L17 4l3 3L7 20H4v-3z"/><path d="M14 7l3 3"/></svg>',
+  spd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/></svg>',
+  crit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  gain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  press: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v4H4zM7 9v6l5 4 5-4V9"/><path d="M4 20h16"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+  aegis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></svg>',
+  seraph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4l3 6 6 2-6 2-3 6-3-6-6-2 6-2 3-6z"/></svg>',
+  core: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 21 8.5 17.5 20 6.5 20 3 8.5 12 2"/><circle cx="12" cy="12" r="3"/></svg>'
+};
+
 export function createUI({ state, data, battle, actions }) {
   const el = {
     app: document.getElementById('app'),
@@ -43,6 +55,10 @@ export function createUI({ state, data, battle, actions }) {
     bossRetry: document.getElementById('boss-retry-btn'),
     cutinBand: document.getElementById('cutin-band'),
     cutinText: document.getElementById('cutin-text'),
+    interceptToast: document.getElementById('intercept-toast'),
+    interceptToastTag: document.getElementById('intercept-toast-tag'),
+    interceptToastMsg: document.getElementById('intercept-toast-msg'),
+    erosionMeterFill: document.getElementById('erosion-meter-fill'),
     banner: document.getElementById('mutation-banner'),
     logTickerText: document.getElementById('log-ticker-text'),
 
@@ -101,6 +117,7 @@ export function createUI({ state, data, battle, actions }) {
 
   let bannerTimer = null;
   let cutinTimer = null;
+  let interceptTimer = null;
   let glitchTick = 0;
 
   function showCutIn(msg, kind = 'overdrive') {
@@ -121,11 +138,27 @@ export function createUI({ state, data, battle, actions }) {
     bannerTimer = setTimeout(() => el.banner.classList.remove('show'), 2400);
   }
 
-  function renderLogTicker() {
+  function showInterceptToast(entry) {
+    if (!entry || !el.interceptToast) return;
+    if (entry.type !== 'intercept' && entry.type !== 'corrupt') return;
+    el.interceptToastTag.textContent = entry.type === 'corrupt'
+      ? `SELF // EROSION LOG [L${String(entry.floor).padStart(2, '0')}]`
+      : `INTERCEPT // 防衛回線傍受 [L${String(entry.floor).padStart(2, '0')}]`;
+    el.interceptToastMsg.textContent = entry.text;
+    el.interceptToast.classList.remove('corrupt', 'intercept', 'show');
+    el.interceptToast.classList.add(entry.type);
+    void el.interceptToast.offsetWidth;
+    el.interceptToast.classList.add('show');
+    clearTimeout(interceptTimer);
+    interceptTimer = setTimeout(() => el.interceptToast.classList.remove('show'), 3400);
+  }
+
+  function renderLogTicker(showToast = false) {
     if (!state.logs.length) return;
     const latest = state.logs[0];
     el.logTickerText.textContent = `[L${String(latest.floor).padStart(2, '0')}][${latest.tag}] ${latest.text}`;
     el.logTickerText.className = latest.type;
+    if (showToast) showInterceptToast(latest);
   }
 
   function updateSkillButton(btn, skillId, shortName, unlockFloor) {
@@ -196,6 +229,7 @@ export function createUI({ state, data, battle, actions }) {
     el.coreVal.textContent = formatNum(state.core);
     el.dpsVal.textContent = formatNum(stats.expectedDps);
     el.erosionVal.textContent = `${mut.erosion}%`;
+    if (el.erosionMeterFill) el.erosionMeterFill.style.width = `${mut.erosion}%`;
     el.specName.textContent = mut.specName;
 
     if (enemy.isBoss) {
@@ -297,8 +331,10 @@ export function createUI({ state, data, battle, actions }) {
       if (up.id === 'gain') statText = `DATA獲得倍率: x${stats.gainMult.toFixed(2)}`;
 
       const card = document.createElement('div');
-      card.className = 'card';
+      card.className = 'card cyber-card';
+      card.style.setProperty('--card-rail', up.color);
       card.innerHTML = `
+        <div class="card-icon" style="color:${up.color}">${ICONS[up.id] || ICONS.core}</div>
         <div class="card-info">
           <div class="card-title">
             <span>${up.name}</span>
@@ -312,7 +348,10 @@ export function createUI({ state, data, battle, actions }) {
           <span class="buy-sub">+${plan.count} Lv</span>
         </button>
       `;
-      card.querySelector('button').addEventListener('click', () => actions.onBuyUpgrade(up.id));
+      card.querySelector('button').addEventListener('click', () => {
+        card.classList.add('card-flash');
+        actions.onBuyUpgrade(up.id);
+      });
       el.upgradeList.appendChild(card);
     }
   }
@@ -347,8 +386,10 @@ export function createUI({ state, data, battle, actions }) {
       const owned = Boolean(state.unlockedModules?.[mod.id]);
       const equipped = isModuleEquipped(state, mod.id);
       const card = document.createElement('div');
-      card.className = `card module-card ${equipped ? 'equipped' : ''} ${owned ? '' : 'locked-card'}`;
+      card.className = `card cyber-card module-card ${equipped ? 'equipped' : ''} ${owned ? '' : 'locked-card'}`;
+      card.style.setProperty('--card-rail', owned ? mod.color : '#38465e');
       card.innerHTML = `
+        <div class="card-icon" style="color:${owned ? mod.color : '#54637a'}">${ICONS[mod.id] || ICONS.core}</div>
         <div class="card-info">
           <div class="card-title">
             <span style="color:${owned ? mod.color : '#6d7b92'}">${mod.name}</span>
@@ -378,8 +419,10 @@ export function createUI({ state, data, battle, actions }) {
         : '';
 
       const card = document.createElement('div');
-      card.className = `card ${owned ? 'owned-card' : ''}`;
+      card.className = `card cyber-card ${owned ? 'owned-card' : ''}`;
+      card.style.setProperty('--card-rail', pas.color);
       card.innerHTML = `
+        <div class="card-icon" style="color:${pas.color}">${ICONS[pas.linkedStat] || ICONS.core}</div>
         <div class="card-info">
           <div class="card-title">
             <span style="color:${pas.color}">${pas.name}</span>
@@ -405,8 +448,10 @@ export function createUI({ state, data, battle, actions }) {
       const cost = getProtocolCost(proto, lv);
       const canAfford = !isMax && state.core >= cost;
       const card = document.createElement('div');
-      card.className = 'card';
+      card.className = 'card cyber-card';
+      card.style.setProperty('--card-rail', '#c060ff');
       card.innerHTML = `
+        <div class="card-icon" style="color:#c060ff">${ICONS.core}</div>
         <div class="card-info">
           <div class="card-title">
             <span>${proto.name}</span>

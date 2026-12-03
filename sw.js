@@ -1,7 +1,7 @@
 // sw.js
-// Lightweight offline-first Service Worker (relative paths for GitHub Pages subdirectory support)
+// Fast-install offline-first Service Worker: precaches core shell + Area 1, caches later areas on demand.
 
-const CACHE_NAME = 'reboot-protocol-0-v2-2';
+const CACHE_NAME = 'reboot-protocol-0-v3-0';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -22,14 +22,10 @@ const PRECACHE_ASSETS = [
   './data/areas.json',
   './data/logs.json',
   './assets/icon-192.png',
-  './assets/icon-512.png',
-  './assets/boss_scrap.png',
-  './assets/boss_sentry.png',
-  './assets/boss_aegis.png',
-  './assets/boss_valkyrie.png',
-  './assets/boss_seraph.png',
-  './assets/bgm_main.mp3',
-  './assets/bgm_boss.mp3'
+  './assets/title_bg.jpg',
+  './assets/bg_scrap.jpg',
+  './assets/unit_scrap.png',
+  './assets/mob_scrap.png'
 ];
 
 self.addEventListener('install', (event) => {

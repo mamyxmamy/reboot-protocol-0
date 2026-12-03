@@ -78,9 +78,9 @@ async function boot() {
       if (ui) ui.showBanner(`⚠ MUTATION: ${mut.unitCode}`);
 
       if (wasScrap) {
-        fireLogTrigger(state, data, 'first_mut', { unitCode: mut.unitCode }, true, () => ui?.renderLogTicker());
+        fireLogTrigger(state, data, 'first_mut', { unitCode: mut.unitCode }, true, () => ui?.renderLogTicker(true));
       } else if (mut.tier >= 3) {
-        fireLogTrigger(state, data, 'tier3_mut', {}, true, () => ui?.renderLogTicker());
+        fireLogTrigger(state, data, 'tier3_mut', {}, true, () => ui?.renderLogTicker(true));
       }
     }
     document.documentElement.style.setProperty('--accent', mut.accent);
@@ -98,7 +98,7 @@ async function boot() {
     callbacks: {
       showBanner: (msg) => ui?.showBanner(msg),
       showCutIn: (msg, kind) => ui?.showCutIn(msg, kind),
-      onLogUpdate: () => ui?.renderLogTicker(),
+      onLogUpdate: () => ui?.renderLogTicker(true),
       onHudSync: () => ui?.updateHud(),
       onPanelsSync: () => ui?.renderPanels(),
       onSave: () => saveGame(state, data),
@@ -207,7 +207,7 @@ async function boot() {
 
     const mut = getMutationInfo(state);
     if (state.totalReboots === 1) {
-      fireLogTrigger(state, data, 'reboot_first', {}, true, () => ui.renderLogTicker());
+      fireLogTrigger(state, data, 'reboot_first', {}, true, () => ui.renderLogTicker(true));
     } else {
       fireLogTrigger(
         state,
@@ -215,7 +215,7 @@ async function boot() {
         'reboot_repeat',
         { count: state.totalReboots, permErosion: Math.floor(mut.permErosion) },
         false,
-        () => ui.renderLogTicker()
+        () => ui.renderLogTicker(true)
       );
     }
 
@@ -357,6 +357,16 @@ async function boot() {
     });
   }
 
+  const elShareXBtn = document.getElementById('ending-share-x-btn');
+  if (elShareXBtn) {
+    elShareXBtn.addEventListener('click', () => {
+      const mut = getMutationInfo(state);
+      const text = `『再起動プロトコル：0』LAYER 100 統括AIコアを捕食完了！\n最終機体: ${mut.unitCode}（侵食度${mut.erosion}%）\n累計再起動: ${state.totalReboots}回 / 最高到達: LAYER ${state.highestFloorEver}\n#再起動プロトコル0 #インディーゲーム`;
+      const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
+  }
+
   let pendingOfflineReward = calculateOfflineReward(state, data);
   document.getElementById('offline-claim-btn').addEventListener('click', () => {
     if (pendingOfflineReward) {
@@ -425,7 +435,7 @@ async function boot() {
   AudioFX.setExternalBgm('./assets/bgm_main.mp3', 'main');
   AudioFX.setExternalBgm('./assets/bgm_boss.mp3', 'boss');
       ui.syncMuteButtons();
-      checkNarrativeTriggers(state, data, () => ui.renderLogTicker());
+      checkNarrativeTriggers(state, data, () => ui.renderLogTicker(true));
       checkMutationChange();
       battle.spawnEnemy();
       ui.renderLogTicker();
@@ -445,7 +455,7 @@ async function boot() {
   AudioFX.setExternalBgm('./assets/bgm_main.mp3', 'main');
   AudioFX.setExternalBgm('./assets/bgm_boss.mp3', 'boss');
     ui.syncMuteButtons();
-    checkNarrativeTriggers(state, data, () => ui.renderLogTicker());
+    checkNarrativeTriggers(state, data, () => ui.renderLogTicker(true));
     checkMutationChange();
     battle.spawnEnemy();
     ui.renderLogTicker();
@@ -461,7 +471,7 @@ async function boot() {
   ui.syncMuteButtons();
   document.querySelectorAll('.mult-btn').forEach(b => b.classList.toggle('active', b.dataset.mult === state.buyMult));
   battle.resizeCanvas();
-  checkNarrativeTriggers(state, data, () => ui.renderLogTicker());
+  checkNarrativeTriggers(state, data, () => ui.renderLogTicker(true));
   checkMutationChange();
   battle.spawnEnemy();
   ui.renderLogTicker();
@@ -478,10 +488,10 @@ async function boot() {
     const mutNow = getMutationInfo(state);
     if (hasProgress) {
       elTitleSaveInfo.textContent = `接続先: LAYER ${String(state.floor).padStart(2, '0')} / 侵食 ${mutNow.erosion}% / 再起動 ${state.totalReboots}回`;
-      elTitleStartBtn.textContent = `接続再開 / RESUME (L${String(state.floor).padStart(2, '0')})`;
+      const lbl = document.getElementById('title-start-label'); if (lbl) lbl.textContent = `▶ 接続再開 / RESUME (L${String(state.floor).padStart(2, '0')})`;
     } else {
       elTitleSaveInfo.textContent = '新規フレーム検出: MK-00 廃材フレーム';
-      elTitleStartBtn.textContent = '強制起動 / BOOT UNIT #00';
+      const lbl = document.getElementById('title-start-label'); if (lbl) lbl.textContent = '▶ 強制起動 / BOOT UNIT #00';
     }
 
     elTitleStartBtn.addEventListener('click', () => {

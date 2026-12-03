@@ -117,7 +117,7 @@ export const AudioFX = {
     if (this.bgmTracks[trackKey]) this.bgmTracks[trackKey].pause();
     const audio = new Audio(relativeUrl);
     audio.loop = true;
-    audio.preload = 'auto';
+    audio.preload = 'none';
     audio.volume = (this.bgmEnabled && trackKey === this.activeTrack) ? this.bgmVolume : 0;
     this.bgmTracks[trackKey] = audio;
   },
@@ -195,6 +195,25 @@ export const AudioFX = {
     gain.connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.28);
+  },
+
+  playBreak() {
+    if (!this.enabled || this.volume <= 0 || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Crisp dual-oscillator armor shatter chime
+    for (const [freqStart, freqEnd, type] of [[920, 1480, 'triangle'], [220, 80, 'sawtooth']]) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      osc.frequency.exponentialRampToValueAtTime(freqEnd, now + 0.18);
+      gain.gain.setValueAtTime(0.11 * this.volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
   },
 
   playAlert(high = false) {

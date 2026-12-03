@@ -40,19 +40,26 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
   let canvasW = 390;
   let canvasH = 260;
 
-  // Optional hybrid sprite cache (assets/boss_<style>.png etc.; silent fallback if absent)
+  // Lazy on-demand sprite/background cache (fast initial boot on mobile 4G!)
   const sprites = {};
-  function preloadOptionalSprites() {
-    if (typeof Image === 'undefined') return;
-    const keys = ['scrap', 'sentry', 'aegis', 'valkyrie', 'seraph'];
-    for (const k of keys) {
-      const img = new Image();
-      img.onload = () => { sprites[`boss_${k}`] = img; };
-      img.onerror = () => { /* Silent fallback to Canvas 2D */ };
-      img.src = `./assets/boss_${k}.png`;
-    }
+  const loadingSprites = {};
+  function getSprite(key, file) {
+    if (sprites[key]) return sprites[key];
+    if (typeof Image === 'undefined' || loadingSprites[key]) return null;
+    loadingSprites[key] = true;
+    const img = new Image();
+    img.onload = () => { sprites[key] = img; };
+    img.onerror = () => { /* Silent fallback to Canvas 2D */ };
+    img.src = `./assets/${file}`;
+    return null;
   }
-  preloadOptionalSprites();
+  // Preload only current area & current player spec immediately at boot
+  const initArea = getArea(state.floor, data);
+  const initSpec = getMutationInfo(state).spec || 'scrap';
+  getSprite(`bg_${initArea.style}`, `bg_${initArea.style}.jpg`);
+  getSprite(`mob_${initArea.style}`, `mob_${initArea.style}.png`);
+  getSprite(`boss_${initArea.style}`, `boss_${initArea.style}.png`);
+  getSprite(`unit_${initSpec}`, `unit_${initSpec}.png`);
 
   const runtime = {
     enemy: {
@@ -88,7 +95,11 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     tapArcs: [],
     rings: [],
     jaws: [],
-    debris: []
+    debris: [],
+    muzzleFlashes: [],
+    deathSlices: [],
+    bossTelegraph: null,
+    telegraphCooldown: 7.5
   };
 
   function resizeCanvas() {
@@ -138,6 +149,8 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       }
     }
 
+    runtime.bossTelegraph = null;
+    runtime.telegraphCooldown = isBoss ? 5.5 : 99;
     AudioFX.setBgmTrack(isBoss ? 'boss' : 'main');
     if (isBoss && callbacks.showCutIn) {
       callbacks.showCutIn(`WARNING // LAYER ${String(state.floor).padStart(2, '0')} ${area.bossName}`, 'boss');
@@ -180,6 +193,38 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     return true;
   }
 
+  function triggerCounterBreak() {
+    if (!runtime.bossTelegraph || !runtime.enemy.isBoss || runtime.enemy.hp <= 0) return false;
+    runtime.bossTelegraph = null;
+    runtime.telegraphCooldown = 9.0 + Math.random() * 3.0;
+    const mut = getMutationInfo(state);
+    const stats = getStats(state, data, mut);
+    const anomaly = getEndlessAnomaly(state.floor, data);
+    const ex = canvasW * 0.73;
+    const ey = canvasH * 0.48;
+
+    const rawBreak = Math.min(runtime.enemy.hp * 0.10, stats.atk * 18);
+    const dmg = Math.max(Math.floor(stats.atk * 4), Math.floor(safeNum(rawBreak, 1)));
+
+    if (runtime.bossTelegraph && runtime.enemy.isBoss && triggerCounterBreak()) {
+      return;
+    }
+    if (state.overdriveTimer <= 0 && state.overheatTimer <= 0) {
+      state.overdriveGauge = Math.min(100, state.overdriveGauge + 20 * (anomaly?.gaugeMult ?? 1));
+    }
+    runtime.enemy.timer = Math.min(runtime.enemy.maxTimer, runtime.enemy.timer + 2.5);
+    runtime.hitstopTimer = 0.065;
+    runtime.chromaFlash = 0.32;
+    runtime.screenShake = 12;
+    runtime.rings.push({ x: ex, y: ey, r: 10, maxR: 150, color: '#ffd76a', life: 0.42, maxLife: 0.42 });
+    runtime.rings.push({ x: ex, y: ey, r: 6, maxR: 95, color: '#ff2e55', life: 0.32, maxLife: 0.32 });
+    AudioFX.playBreak();
+    AudioFX.vibrate([35, 20, 55]);
+    if (callbacks.showCutIn) callbacks.showCutIn('⚡ COUNTER BREAK // 装甲破壊 (+20%暴走 / +2.5s)', 'overdrive');
+    applyDamage(dmg, true, 'aegis', 0);
+    return true;
+  }
+
   function triggerActiveSkill(skillId) {
     if (!isSkillUnlocked(state, skillId)) return false;
     if ((state.skillCooldowns?.[skillId] || 0) > 0) return false;
@@ -190,6 +235,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     const cd = getEffectiveSkillCooldown(state, skillId, data);
     state.skillCooldowns[skillId] = cd;
     state.totalSkillsUsed = (state.totalSkillsUsed || 0) + 1;
+    if (runtime.bossTelegraph && runtime.enemy.isBoss) triggerCounterBreak();
 
     if (skillId === 'devour') {
       const res = resolveDevourStrike(state, runtime.enemy, stats, data);
@@ -356,6 +402,26 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       });
     }
 
+    // Death slice shatter fragments (breaks static-image feel on every kill!)
+    const sliceKey = e.isBoss ? `boss_${e.style}` : `mob_${e.style}`;
+    const sliceSprite = state.renderMode !== 'canvas' ? getSprite(sliceKey, `${sliceKey}.png`) : null;
+    const sliceCount = e.isBoss ? 7 : 4;
+    for (let i = 0; i < sliceCount; i++) {
+      runtime.deathSlices.push({
+        sprite: sliceSprite,
+        x: ex,
+        y: ey,
+        vx: (i % 2 === 0 ? 1 : -1) * (35 + Math.random() * 85),
+        vy: (Math.random() - 0.5) * 90,
+        bandIdx: i,
+        bandTotal: sliceCount,
+        size: e.isBoss ? 92 : 62,
+        color: e.isBoss ? '#ffd76a' : mut.accent,
+        life: e.isBoss ? 0.48 : 0.34,
+        maxLife: e.isBoss ? 0.48 : 0.34
+      });
+    }
+
     // Debris shards curving into player unit (physical absorption feel)
     const debrisCount = e.isBoss ? 10 : 4;
     for (let i = 0; i < debrisCount; i++) {
@@ -406,6 +472,23 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         fireLogTrigger(state, data, item.trigger, {}, true, callbacks.onLogUpdate);
         callbacks.showBanner(item.banner);
         AudioFX.playAlert(true);
+        if (item.type === 'l10' || item.type.startsWith('mod_')) {
+          runtime.hitstopTimer = 0.11;
+          runtime.chromaFlash = 0.38;
+          runtime.rings.push({ x: ex, y: ey, r: 10, maxR: 185, color: '#ffd76a', life: 0.55, maxLife: 0.55 });
+          runtime.rings.push({ x: px, y: py, r: 8, maxR: 120, color: '#ff2e55', life: 0.45, maxLife: 0.45 });
+          for (let k = 0; k < 14; k++) {
+            runtime.tethers.push({
+              x: ex + (Math.random() - 0.5) * 40,
+              y: ey + (Math.random() - 0.5) * 40,
+              tx: px,
+              ty: py,
+              life: 0.65,
+              maxLife: 0.65
+            });
+          }
+          if (callbacks.showCutIn) callbacks.showCutIn(`⚡ MODULE ASSIMILATED // ${item.banner.replace('⚠ 奪取: ', '')}`, 'boss');
+        }
       }
 
       if (defeatedFloor === eco.endingFloor && !state.l100Cleared) {
@@ -467,10 +550,28 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       state.overdriveGauge = Math.min(100, state.overdriveGauge + gain * (anomaly?.gaugeMult ?? 1));
     }
 
-    const sx = canvasW * 0.28;
-    const sy = canvasH * 0.52 + (Math.random() - 0.5) * (mut.spec === 'spd' ? 28 : 8);
+    const muzzleMap = {
+      scrap: { dx: 34, dy: -3 },
+      atk: { dx: 42, dy: 4 },
+      spd: (state.runAttackCount % 2 === 0) ? { dx: 36, dy: -7 } : { dx: 34, dy: 9 },
+      crit: { dx: 44, dy: 7 },
+      gain: { dx: 32, dy: -2 },
+      composite: { dx: 38, dy: 9 }
+    };
+    const mOff = state.renderMode !== 'canvas' ? (muzzleMap[mut.spec] || muzzleMap.scrap) : { dx: 16, dy: 0 };
+    const sx = canvasW * 0.24 + mOff.dx;
+    const sy = canvasH * 0.52 + mOff.dy + (Math.random() - 0.5) * (mut.spec === 'spd' ? 6 : 3);
     const ex = canvasW * 0.72 + (Math.random() - 0.5) * 16;
     const ey = canvasH * 0.48 + (Math.random() - 0.5) * 20;
+
+    runtime.muzzleFlashes.push({
+      x: sx + 8,
+      y: sy,
+      color: isCrit ? '#ff2e55' : mut.accent,
+      r: isOD ? 22 : isCrit ? 17 : 11,
+      life: 0.09,
+      maxLife: 0.09
+    });
 
     runtime.lasers.push({
       sx, sy, ex, ey,
@@ -653,7 +754,27 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     ctx.fillRect(0, 0, canvasW, canvasH);
 
     const horizon = canvasH * 0.34;
-    drawAreaBackdrop(area.style, horizon, isFrozen);
+    const bgImg = state.renderMode !== 'canvas' ? getSprite(`bg_${area.style}`, `bg_${area.style}.jpg`) : null;
+    if (bgImg) {
+      // Cover-fit atmospheric stage illustration with subtle breathing drift & readability scrim
+      const scale = Math.max(canvasW / bgImg.width, canvasH / bgImg.height) * 1.04;
+      const dw = bgImg.width * scale;
+      const dh = bgImg.height * scale;
+      const driftX = Math.sin(runtime.time * 0.35) * 6;
+      ctx.save();
+      ctx.globalAlpha = isOD ? 0.45 : 0.72;
+      ctx.drawImage(bgImg, (canvasW - dw) / 2 + driftX, (canvasH - dh) / 2, dw, dh);
+      ctx.restore();
+      // Subtle top/bottom gradient scrim so HUD & foreground sprites pop sharply
+      const scrim = ctx.createLinearGradient(0, 0, 0, canvasH);
+      scrim.addColorStop(0, 'rgba(4, 6, 11, 0.58)');
+      scrim.addColorStop(0.45, 'rgba(4, 6, 11, 0.18)');
+      scrim.addColorStop(1, 'rgba(4, 6, 11, 0.65)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, canvasW, canvasH);
+    } else {
+      drawAreaBackdrop(area.style, horizon, isFrozen);
+    }
 
     const gridColor = isFrozen
       ? 'rgba(56, 232, 255, 0.36)'
@@ -663,6 +784,8 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
           ? 'rgba(220, 40, 88, 0.24)'
           : 'rgba(56, 232, 255, 0.16)';
 
+    ctx.save();
+    ctx.globalAlpha = bgImg ? 0.32 : 1.0;
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -680,6 +803,7 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       ctx.lineTo(canvasW, y + (isOD && !isFrozen ? Math.sin(y * 0.1 + runtime.time * 12) * 3 : 0));
     }
     ctx.stroke();
+    ctx.restore();
 
     ctx.fillStyle = 'rgba(0,0,0,0.16)';
     for (let y = 0; y < canvasH; y += 4) {
@@ -788,6 +912,48 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
 
   function drawUnitGeometry(targetCtx, u, mut, permErosion, equipped, t, isOD, lookAngle = 0) {
     drawEquippedModules(targetCtx, t, equipped, isOD);
+
+    // Hybrid High-Detail Player Mecha Sprite + Live Canvas FX
+    const unitSprite = state.renderMode !== 'canvas' ? getSprite(`unit_${mut.spec || 'scrap'}`, `unit_${mut.spec || 'scrap'}.png`) : null;
+    if (unitSprite) {
+      if (mut.spec === 'composite' || mut.tier >= 4 || isOD) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'lighter';
+        targetCtx.rotate(t * (isOD ? 2.6 : 0.9));
+        targetCtx.strokeStyle = isOD ? 'rgba(255,46,85,0.85)' : 'rgba(255,46,85,0.45)';
+        targetCtx.lineWidth = 1.6;
+        const r = 42 + (isOD ? 8 : 0);
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.restore();
+      }
+      const scale = 86 * (1 + Math.min(0.24, mut.tier * 0.045));
+      targetCtx.save();
+      if (isOD) {
+        targetCtx.shadowColor = '#ff2e55';
+        targetCtx.shadowBlur = 16;
+      } else if (mut.erosion >= 50) {
+        targetCtx.shadowColor = mut.accent;
+        targetCtx.shadowBlur = 8;
+      }
+      targetCtx.drawImage(unitSprite, -scale / 2, -scale / 2, scale, scale);
+      targetCtx.restore();
+
+      // Subtle crimson energy pulse overlay at high permanent erosion
+      if (permErosion >= 14 || isOD) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'lighter';
+        targetCtx.fillStyle = isOD
+          ? `rgba(255, 46, 85, ${(0.14 + Math.sin(t * 14) * 0.06).toFixed(3)})`
+          : 'rgba(255, 46, 85, 0.08)';
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, scale * 0.36, 0, Math.PI * 2);
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+      return;
+    }
 
     if (mut.spec === 'composite' || mut.tier >= 4 || isOD) {
       targetCtx.save();
@@ -980,6 +1146,9 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
 
     ctx.save();
     ctx.translate(px, py);
+    const kick = runtime.recoil / 10;
+    ctx.scale(1 - kick * 0.07, 1 + kick * 0.06);
+    ctx.rotate(-kick * 0.05);
     drawUnitGeometry(ctx, state.upgrades, mut, mut.permErosion, state.equippedModules, runtime.time, isOD, lookAngle);
     ctx.restore();
 
@@ -1018,26 +1187,32 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     if (flash) { fill = '#ffffff'; stroke = '#ff2e55'; }
 
     // Hybrid Sprite Overlay (if user placed assets/boss_<style>.png and renderMode is hybrid)
-    const sprite = isBoss && state.renderMode !== 'canvas' ? sprites[`boss_${style}`] : null;
+    const spriteKey = isBoss ? `boss_${style}` : `mob_${style}`;
+    const sprite = state.renderMode !== 'canvas' ? getSprite(spriteKey, `${spriteKey}.png`) : null;
     if (sprite) {
-      // Rotating Canvas aura ring behind hybrid sprite
-      targetCtx.save();
-      targetCtx.rotate(isFrozen ? 0 : -t * 1.0);
-      targetCtx.strokeStyle = isFrozen
-        ? 'rgba(56, 232, 255, 0.8)'
-        : style === 'seraph' || style === 'valkyrie'
-          ? 'rgba(255, 215, 100, 0.65)'
-          : 'rgba(255, 90, 90, 0.5)';
-      targetCtx.lineWidth = 1.6;
-      targetCtx.setLineDash([6, 4]);
-      targetCtx.beginPath();
-      targetCtx.arc(0, 0, r + 14, 0, Math.PI * 2);
-      targetCtx.stroke();
-      targetCtx.setLineDash([]);
-      targetCtx.restore();
+      if (isBoss || style === 'seraph') {
+        targetCtx.save();
+        targetCtx.rotate(isFrozen ? 0 : -t * 1.0);
+        targetCtx.strokeStyle = isFrozen
+          ? 'rgba(56, 232, 255, 0.8)'
+          : style === 'seraph' || style === 'valkyrie'
+            ? 'rgba(255, 215, 100, 0.65)'
+            : 'rgba(255, 90, 90, 0.5)';
+        targetCtx.lineWidth = 1.6;
+        targetCtx.setLineDash([6, 4]);
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r + 14, 0, Math.PI * 2);
+        targetCtx.stroke();
+        targetCtx.setLineDash([]);
+        targetCtx.restore();
+      }
 
       targetCtx.save();
-      const s = r * 2.95;
+      const s = isBoss ? r * 3.1 : r * 3.25;
+      if (isFrozen) {
+        targetCtx.shadowColor = '#38e8ff';
+        targetCtx.shadowBlur = 12;
+      }
       targetCtx.drawImage(sprite, -s / 2, -s / 2, s, s);
       if (flash) {
         targetCtx.globalCompositeOperation = 'lighter';
@@ -1191,8 +1366,41 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
 
     ctx.save();
     ctx.translate(ex, ey);
+    if (e.hitFlash > 0.05) {
+      ctx.rotate(e.hitFlash * 0.14);
+      ctx.scale(1 + e.hitFlash * 0.06, 1 - e.hitFlash * 0.05);
+    }
     drawBossOrEnemyGeometry(ctx, e.style, e.isBoss, r, runtime.time, e.hitFlash > 0.15, isFrozen, damaged);
     ctx.restore();
+
+    // Boss Counter-Break Telegraph Ring (converging crimson-gold lock ring -> TAP TO BREAK!)
+    if (e.isBoss && runtime.bossTelegraph) {
+      const tg = runtime.bossTelegraph;
+      const p = Math.max(0, Math.min(1, tg.timer / tg.duration));
+      const ringR = 26 + p * 44;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = p < 0.35 ? '#ff2e55' : '#ffd76a';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(ex, ey, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      // Crosshair ticks
+      ctx.lineWidth = 1.6;
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2 + runtime.time * 2;
+        ctx.beginPath();
+        ctx.moveTo(ex + Math.cos(a) * (ringR - 8), ey + Math.sin(a) * (ringR - 8));
+        ctx.lineTo(ex + Math.cos(a) * (ringR + 8), ey + Math.sin(a) * (ringR + 8));
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#ffe58f';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡ TAP! 弱点ブレイク', ex, ey - r - 18);
+      ctx.restore();
+    }
 
     if (damaged && Math.random() < 0.25) {
       runtime.sparks.push({
@@ -1236,6 +1444,41 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       ctx.strokeRect(a.x - 12, a.y - 10, 24, 20);
     }
     ctx.globalAlpha = 1;
+
+    // Death slice shatter fragments
+    for (const sl of runtime.deathSlices) {
+      const alpha = Math.max(0, sl.life / sl.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (sl.sprite) {
+        const sh = sl.sprite.height / sl.bandTotal;
+        const dh = sl.size / sl.bandTotal;
+        const sy = sl.bandIdx * sh;
+        const dy = sl.y - sl.size / 2 + sl.bandIdx * dh;
+        ctx.drawImage(sl.sprite, 0, sy, sl.sprite.width, sh, sl.x - sl.size / 2, dy, sl.size, dh);
+      } else {
+        ctx.fillStyle = sl.color;
+        ctx.fillRect(sl.x - 14, sl.y - 3, 28, 5);
+      }
+      ctx.restore();
+    }
+
+    // Muzzle flash spikes
+    for (const mf of runtime.muzzleFlashes) {
+      const alpha = Math.max(0, mf.life / mf.maxLife);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = mf.color;
+      ctx.beginPath();
+      ctx.arc(mf.x, mf.y, mf.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mf.x, mf.y, mf.r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Debris siphon shards curving into player
     for (const d of runtime.debris) {
@@ -1532,7 +1775,16 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
       if (runtime.pendingEchoes[i].delay <= 0) {
         const echo = runtime.pendingEchoes.splice(i, 1)[0];
         if (runtime.enemy.hp > 0 && !runtime.endingCinematic) {
-          runtime.lasers.push({
+          runtime.muzzleFlashes.push({
+      x: sx + 8,
+      y: sy,
+      color: isCrit ? '#ff2e55' : mut.accent,
+      r: isOD ? 22 : isCrit ? 17 : 11,
+      life: 0.09,
+      maxLife: 0.09
+    });
+
+    runtime.lasers.push({
             sx: canvasW * 0.25,
             sy: canvasH * 0.52 + (Math.random() - 0.5) * 32,
             ex: canvasW * 0.72,
@@ -1572,6 +1824,24 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         runtime.autoRetryAccum = 0;
       }
 
+      // Boss Counter-Break Telegraph cycle
+      if (runtime.enemy.isBoss && !isFrozen) {
+        if (runtime.bossTelegraph) {
+          runtime.bossTelegraph.timer -= dt;
+          if (runtime.bossTelegraph.timer <= 0) {
+            // Telegraph expired harmlessly with a subtle shield pulse
+            runtime.bossTelegraph = null;
+            runtime.telegraphCooldown = 9.0 + Math.random() * 3.0;
+            runtime.rings.push({ x: canvasW * 0.73, y: canvasH * 0.48, r: 14, maxR: 70, color: '#59c7ff', life: 0.3, maxLife: 0.3 });
+          }
+        } else {
+          runtime.telegraphCooldown -= dt;
+          if (runtime.telegraphCooldown <= 0 && runtime.enemy.hp / Math.max(1, runtime.enemy.maxHp) > 0.12) {
+            runtime.bossTelegraph = { timer: 2.5, duration: 2.5 };
+          }
+        }
+      }
+
       if (runtime.enemy.isBoss && !isFrozen) {
         runtime.enemy.timer -= dt;
         if (runtime.enemy.timer <= 0) {
@@ -1591,7 +1861,14 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
     runtime.enemy.hitFlash = Math.max(0, runtime.enemy.hitFlash - dt * 6);
     runtime.enemy.knockback = Math.max(0, runtime.enemy.knockback - dt * 40);
 
-    for (const arr of [runtime.lasers, runtime.afterimages, runtime.tethers, runtime.tapArcs, runtime.rings, runtime.jaws, runtime.debris]) {
+    for (let i = runtime.deathSlices.length - 1; i >= 0; i--) {
+      const sl = runtime.deathSlices[i];
+      sl.x += sl.vx * dt;
+      sl.y += sl.vy * dt;
+      sl.life -= dt;
+      if (sl.life <= 0) runtime.deathSlices.splice(i, 1);
+    }
+    for (const arr of [runtime.lasers, runtime.afterimages, runtime.tethers, runtime.tapArcs, runtime.rings, runtime.jaws, runtime.debris, runtime.muzzleFlashes]) {
       for (let i = arr.length - 1; i >= 0; i--) {
         arr[i].life -= dt;
         if (arr[i].life <= 0) arr.splice(i, 1);
@@ -1683,10 +1960,10 @@ export function createBattleEngine({ canvas, state, data, callbacks }) {
         composite: { u: { atk: 16, spd: 16, crit: 16, gain: 16 }, mut: { tier: 5, spec: 'composite', accent: '#ff2e55', erosion: 95 } }
       };
       const p = presets[key] || presets.scrap;
-      tCtx.scale(0.85, 0.85);
+      tCtx.scale(0.68, 0.68);
       drawUnitGeometry(tCtx, p.u, p.mut, key === 'composite' ? 20 : 8, key === 'composite' ? ['seraph'] : [], 0.8, key === 'composite', 0);
     } else {
-      tCtx.scale(0.9, 0.9);
+      tCtx.scale(0.82, 0.82);
       drawBossOrEnemyGeometry(tCtx, key, true, 22, 0.6, false, false, false);
     }
     tCtx.restore();

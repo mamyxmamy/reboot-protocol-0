@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>REBOOT PROTOCOL: 0 — 再起動プロトコル：0</title>
+  <meta name="description" content="廃棄機体が異形の災厄兵器へと自動変異し、暴走と再起動を繰り返して管理中枢（LAYER 100）を食い破るスマホ縦画面インクリメンタルRPG。" />
+  <meta property="og:title" content="REBOOT PROTOCOL: 0 — 再起動プロトコル：0" />
+  <meta property="og:description" content="廃棄機体を暴走・変異させ、白金の管理中枢 LAYER 100 を食い破れ。ビルド不要・スマホ片手対応インクリメンタルRPG。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="./assets/ogp.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#07090d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -52,6 +58,10 @@
 
       <div id="mutation-banner">⚠ FRAME MUTATION DETECTED</div>
       <div id="cutin-band" class="cutin-band"><span id="cutin-text"></span></div>
+      <div id="intercept-toast" class="intercept-toast">
+        <div id="intercept-toast-tag" class="intercept-toast-tag">INTERCEPT</div>
+        <div id="intercept-toast-msg" class="intercept-toast-msg"></div>
+      </div>
 
       <div id="log-ticker" title="タップで傍受ログ履歴を表示">
         <span id="log-ticker-text">[L01][SYS] 廃棄機体 #00 起動。残存出力 4%。</span>
@@ -97,8 +107,11 @@
         </div>
 
         <div class="spec-strip">
-          <span>変異傾向: <span id="spec-name" class="spec-tag">未変異（廃機）</span></span>
-          <span id="sub-progress" style="color:#9cb2ce">敵 0 / 3</span>
+          <div class="spec-strip-row">
+            <span>変異傾向: <span id="spec-name" class="spec-tag">未変異（廃機）</span></span>
+            <span id="sub-progress" style="color:#9cb2ce">敵 0 / 3</span>
+          </div>
+          <div class="erosion-meter"><div id="erosion-meter-fill" class="erosion-meter-fill"></div></div>
         </div>
 
         <div id="upgrade-list" class="card-stack"></div>
@@ -150,16 +163,35 @@
       </div>
     </section>
 
-    <!-- 1-TAP CYBER TERMINAL TITLE OVERLAY -->
+    <!-- FULL-BLEED KEY-VISUAL TITLE SCREEN -->
     <div id="title-overlay" class="title-overlay">
-      <div class="title-card">
-        <div class="title-sys">TERMINAL // UNIT #00</div>
-        <h1 class="title-logo">REBOOT PROTOCOL: 0</h1>
-        <div class="title-sub">再起動プロトコル：0</div>
-        <div class="title-tagline">廃棄機体を暴走・変異させ、管理中枢 LAYER 100 を食い破れ。</div>
-        <div id="title-save-info" class="title-save-info">新規起動準備完了</div>
-        <button id="title-start-btn" class="title-start-btn" type="button">強制起動 / BOOT UNIT #00</button>
-        <div class="title-hint">タップで音声・BGMを有効化して開始します</div>
+      <img class="title-bg-img" src="./assets/title_bg.jpg" alt="" />
+      <div class="title-scrim"></div>
+      <div class="title-scanlines"></div>
+
+      <div class="title-hud-top">
+        <span><i class="status-dot"></i>UNIT #00 // SECTOR-00</span>
+        <span>REV.02.5</span>
+      </div>
+
+      <div class="title-footer-block">
+        <div class="title-eyebrow">SYSTEM OVERRIDE // AUTONOMOUS EROSION RPG</div>
+        <h1 class="title-logo">
+          <span class="title-logo-top">REBOOT</span>
+          <span class="title-logo-main">PROTOCOL<em>:0</em></span>
+        </h1>
+        <div class="title-hairline"></div>
+        <div class="title-sub">再 起動 プ ロ ト コ ル ： 0</div>
+
+        <button id="title-start-btn" class="title-start-btn" type="button">
+          <span class="title-start-sweep"></span>
+          <span id="title-start-label">▶ 強制起動 / BOOT UNIT #00</span>
+        </button>
+
+        <div class="title-meta-row">
+          <span id="title-save-info">新規フレーム検出: MK-00 廃材フレーム</span>
+          <span>SOUND READY</span>
+        </div>
       </div>
     </div>
 
@@ -204,7 +236,8 @@
           <div id="ending-stats-grid" class="card-stack"></div>
         </div>
         <div class="modal-footer">
-          <button id="ending-save-card-btn" class="secondary-btn" type="button">クリアカードPNG保存</button>
+          <button id="ending-save-card-btn" class="secondary-btn" type="button">PNG保存</button>
+          <button id="ending-share-x-btn" class="secondary-btn" type="button">Xでシェア</button>
           <button id="ending-continue-btn" class="primary-action-btn" type="button">無限深層モードへ進む</button>
         </div>
       </div>
@@ -263,9 +296,9 @@
               <button id="test-sfx-btn" class="icon-btn" type="button">テスト再生</button>
             </div>
             <div class="setting-row">
-              <span>ボス描画モード</span>
+              <span>グラフィック描画</span>
               <select id="render-mode-select" class="setting-select">
-                <option value="hybrid">ハイブリッド（assets/画像＋Canvas）</option>
+                <option value="hybrid">ハイブリッド（高精細スプライト＋Canvas演出）</option>
                 <option value="canvas">純幾何学 Canvas 2D</option>
               </select>
             </div>
